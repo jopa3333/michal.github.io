@@ -5,7 +5,7 @@ import { dateLocale } from '../i18n/core.js';
 // Start is now the account/dashboard hub; the workout picker hero lives in WorkoutTab.
 export function StartTab({
   settings, session, history, drive,
-  onContinue, onOpenSettings, onOpenAchievements,
+  onContinue, onOpenSettings, onOpenAchievements, onOpenContact,
   onDriveLogin, onDriveBackup, onDriveRestore, onDriveAuto, onDriveLogout, driveBusy,
 }) {
   const { t, lang } = useT();
@@ -57,6 +57,14 @@ export function StartTab({
           </div>
           <p className="dashboard-card-text">{t('start.streakLine', { count: streak })}</p>
         </button>
+
+        <div className="dashboard-card">
+          <div className="dashboard-card-title">{t('start.contactTitle')}</div>
+          <p className="dashboard-card-text">{t('start.contactText')}</p>
+          <button type="button" className="btn btn-primary" onClick={onOpenContact}>
+            {t('start.contactAction')}
+          </button>
+        </div>
 
         <div className="dashboard-card">
           <div className="dashboard-card-title">💾 {t('start.backupTitle')}</div>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { EXERCISE_CATEGORIES, EXERCISE_DATABASE, PLAN_TEMPLATES } from '../data.js';
+import { sendContact } from '../contact.js';
 import { achievementsState, formatWeightDisplay, isBodyweightExercise, isTimedExercise, parseWeightInput, planCounts, platesForWeight, remainingWorkoutsThisWeek, toDisplayWeight, weekStreak, workoutIds } from '../logic.js';
 import { useT } from '../i18n.jsx';
 import {
@@ -493,6 +494,96 @@ export function PlatesModal({ weightKg, unit = 'kg', mode = 'barbell', onClose }
         <p className="plates-total">{t('modals.platesTotal', { total: fmtNum(total), unit })}</p>
         <div className="modal-buttons">
           <button type="button" className="btn btn-gold" onClick={onClose}>{t('common.close')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Contact / feedback form. Sends straight to the team inbox via src/contact.js.
+const CONTACT_TOPICS = ['bug', 'idea', 'question', 'other'];
+
+export function ContactModal({ onClose, onNotify }) {
+  const { t } = useT();
+  const [topic, setTopic] = useState('bug');
+  const [message, setMessage] = useState('');
+  const [email, setEmail] = useState('');
+  const [trap, setTrap] = useState('');
+  const [sending, setSending] = useState(false);
+
+  const send = async () => {
+    if (sending) return;
+    setSending(true);
+    const result = await sendContact({ topic, topicLabel: t(`modals.contactTopic${topic.charAt(0).toUpperCase()}${topic.slice(1)}`), message, email, trap });
+    setSending(false);
+    if (result.ok) {
+      onNotify(t('modals.contactSent'));
+      onClose();
+    } else if (result.error === 'empty') {
+      onNotify(t('modals.contactEmptyMessage'), 'error');
+    } else if (result.error === 'email') {
+      onNotify(t('modals.contactBadEmail'), 'error');
+    } else {
+      onNotify(t('modals.contactFailed'), 'error');
+    }
+  };
+
+  return (
+    <div className="modal-overlay" style={overlayStyle}>
+      <div className="modal-box contact-modal" style={{ maxWidth: 440 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <div className="modal-title" style={{ marginBottom: 0 }}>{t('modals.contactTitle')}</div>
+          <button type="button" className="btn btn-outline btn-mini" onClick={onClose}>✕</button>
+        </div>
+        <p className="dashboard-card-text">{t('modals.contactIntro')}</p>
+        <div className="contact-field-label">{t('modals.contactTopic')}</div>
+        <div className="contact-topics" role="radiogroup" aria-label={t('modals.contactTopic')}>
+          {CONTACT_TOPICS.map(id => (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={topic === id}
+              className={`contact-topic${topic === id ? ' active' : ''}`}
+              onClick={() => setTopic(id)}
+            >
+              {t(`modals.contactTopic${id.charAt(0).toUpperCase()}${id.slice(1)}`)}
+            </button>
+          ))}
+        </div>
+        <div className="contact-field-label">{t('modals.contactMessage')}</div>
+        <textarea
+          className="contact-textarea"
+          rows={5}
+          maxLength={2000}
+          value={message}
+          placeholder={t('modals.contactMessagePlaceholder')}
+          onChange={event => setMessage(event.target.value)}
+        />
+        <div className="contact-field-label">{t('modals.contactEmail')}</div>
+        <input
+          type="email"
+          className="contact-input"
+          value={email}
+          maxLength={200}
+          placeholder={t('modals.contactEmailPlaceholder')}
+          onChange={event => setEmail(event.target.value)}
+        />
+        {/* Honeypot: hidden from humans, catches bots. */}
+        <input
+          type="text"
+          className="contact-trap"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          value={trap}
+          onChange={event => setTrap(event.target.value)}
+        />
+        <div className="modal-buttons">
+          <button type="button" className="btn btn-outline" onClick={onClose}>{t('common.close')}</button>
+          <button type="button" className="btn btn-gold" onClick={send} disabled={sending}>
+            {sending ? t('modals.contactSending') : t('modals.contactSend')}
+          </button>
         </div>
       </div>
     </div>

@@ -27,6 +27,7 @@ import {
   WeightModal,
   PlatesModal,
   AchievementsModal,
+  ContactModal,
 } from './components/Modals.jsx';
 
 const TICK_MS = 400;
@@ -909,6 +910,8 @@ export default function App() {
         return <PlatesModal weightKg={currentWeight} unit={unit} mode={modal.mode} onClose={() => setModal(null)} />;
       case 'achievements':
         return <AchievementsModal history={history} settings={settings} onClose={() => setModal(null)} />;
+      case 'contact':
+        return <ContactModal onClose={() => setModal(null)} onNotify={notify} />;
       case 'reps':
         return <CustomRepsModal timed={currentExercise ? logic.isTimedExercise(currentExercise) : false} onClose={() => setModal(null)} onSave={saveCustomReps} />;
       case 'summary':
@@ -1008,6 +1011,7 @@ export default function App() {
             onContinue={() => goTab('workout')}
             onOpenSettings={() => goTab('settings')}
             onOpenAchievements={() => setModal({ kind: 'achievements' })}
+            onOpenContact={() => setModal({ kind: 'contact' })}
             onDriveLogin={driveLogin}
             onDriveBackup={() => driveBackupNow()}
             onDriveRestore={driveRestore}

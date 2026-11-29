@@ -2251,6 +2251,71 @@
       margin-top: 20px;
     }
 
+    /* Formularz kontaktowy */
+    .contact-modal {
+      max-height: min(84dvh, 640px);
+      overflow-y: auto;
+    }
+
+    .contact-field-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin: 12px 0 6px;
+      text-transform: uppercase;
+    }
+
+    .contact-topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .contact-topic {
+      flex: 1 1 40%;
+      padding: 10px 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .contact-topic.active {
+      border-color: var(--accent-gold);
+      background: rgba(var(--accent-rgb), 0.12);
+      color: var(--accent-gold);
+    }
+
+    .contact-textarea, .contact-input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-input);
+      color: white;
+      font-family: inherit;
+      font-size: 1rem;
+      box-sizing: border-box;
+      resize: vertical;
+    }
+
+    .contact-textarea:focus, .contact-input:focus {
+      outline: none;
+      border-color: var(--accent-gold);
+    }
+
+    .contact-trap {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
     /* ==========================================================================
        12. POWIADOMIENIA (TOAST)
        ========================================================================== */
