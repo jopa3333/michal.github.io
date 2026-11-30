@@ -165,6 +165,9 @@ export const PLAN_NAMES_EN = {
   'Mój Plan Główny (A/B/C)': 'My Main Plan (A/B/C)',
   'Domyślny Plan A/B/C': 'Default Plan A/B/C',
   'Mój Nowy Plan 3-Dniowy': 'My New 3-Day Plan',
+  'Mój Nowy Plan 2-Dniowy': 'My New 2-Day Plan',
+  'Mój Nowy Plan 4-Dniowy': 'My New 4-Day Plan',
+  'Mój Nowy Plan 5-Dniowy': 'My New 5-Day Plan',
 };
 
 // English aliases recognised as bodyweight / timed exercises when a user types

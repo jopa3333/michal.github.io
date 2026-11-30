@@ -77,10 +77,10 @@ export function canonicalExerciseName(name) {
 }
 
 export function workoutDisplayName(name, lang) {
-  if (lang !== 'en') return name;
   const raw = String(name ?? '');
-  const trening = /^TRENING\s+([A-E])$/i.exec(raw.trim());
-  if (trening) return `WORKOUT ${trening[1].toUpperCase()}`;
+  const trening = /^TRENING\s+([A-F])$/i.exec(raw.trim());
+  if (trening) return `${lang === 'en' ? 'WORKOUT' : 'TRENING'} ${trening[1].toUpperCase()}`;
+  if (lang !== 'en') return name;
   return WORKOUT_EN_BY_LOWER.get(lower(raw)) ?? name;
 }
 

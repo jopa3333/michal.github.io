@@ -80,7 +80,23 @@ function isLegacyLegRaiseRange(ex) {
 
 export function repsDisplay(ex) {
   if (isLegacyLegRaiseRange(ex)) return '8–12';
-  return ex.repsMax === 'MAX' ? `${ex.repsMin}+ MAX` : `${ex.repsMin}–${ex.repsMax}`;
+  if (ex.repsMax === 'MAX') return `${ex.repsMin}+ MAX`;
+  if (ex.repsMin === ex.repsMax) return `${ex.repsMin}`;
+  return `${ex.repsMin}–${ex.repsMax}`;
+}
+
+// Zakres powtórzeń pokazywany w planach i podglądach: spójny z guzikami
+// w trakcie treningu — sztywną liczbę (np. 5, guziki 3-4-5) pokazujemy
+// jako "3–5", ćwiczenia czasowe i "MAX" zostają bez zmian.
+export function planRepsDisplay(ex) {
+  if (isTimedExercise(ex) || ex.repsMax === 'MAX') return repsDisplay(ex);
+  const min = Number(ex.repsMin);
+  const max = Number(ex.repsMax);
+  if (min === max && !Number.isNaN(min)) {
+    const low = Math.max(1, min - 2);
+    return low < min ? `${low}–${min}` : `${min}`;
+  }
+  return repsDisplay(ex);
 }
 
 // Rep buttons shown on the workout screen.
@@ -92,6 +108,12 @@ export function repButtonValues(ex) {
   if (isMaxTag) return ['MAX'];
   if (!isNaN(min) && !isNaN(max)) {
     const values = [];
+    // Sztywna liczba powtórzeń ("5-5", np. podciąganie): oprócz celu dajemy
+    // też guziki poniżej, bo nie zawsze uda się zrobić pełną liczbę.
+    if (min === max) {
+      for (let r = Math.max(1, min - 2); r <= min; r++) values.push(r);
+      return values;
+    }
     if (min <= max && max - min <= 7) {
       for (let r = min; r <= max; r++) values.push(r);
     } else {
@@ -528,7 +550,7 @@ export function historyXlsxSheets(sessions, { lang = 'pl', unit = 'kg', savedPla
 }
 
 export function emptyPlan(days = 3) {
-  return Object.fromEntries(Array.from({ length: Math.max(3, Math.min(5, Number(days) || 3)) }, (_, index) => {
+  return Object.fromEntries(Array.from({ length: Math.max(2, Math.min(5, Number(days) || 3)) }, (_, index) => {
     const id = String.fromCharCode(65 + index);
     return [id, { id, name: `TRENING ${id}`, exercises: [] }];
   }));

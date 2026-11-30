@@ -103,6 +103,16 @@ describe('formatting helpers', () => {
   it('shows rep ranges with an en dash and MAX as 10+ MAX', () => {
     expect(logic.repsDisplay({ repsMin: 8, repsMax: 12 })).toBe('8–12');
     expect(logic.repsDisplay({ repsMin: 10, repsMax: 'MAX' })).toBe('10+ MAX');
+    expect(logic.repsDisplay({ repsMin: 5, repsMax: 5 })).toBe('5');
+  });
+
+  it('planRepsDisplay shows fixed reps as the button range (5 -> 3–5)', () => {
+    expect(logic.planRepsDisplay({ name: 'Przysiad', repsMin: 5, repsMax: 5 })).toBe('3–5');
+    expect(logic.planRepsDisplay({ name: 'Przysiad', repsMin: 8, repsMax: 12 })).toBe('8–12');
+    expect(logic.planRepsDisplay({ name: 'Przysiad', repsMin: 10, repsMax: 'MAX' })).toBe('10+ MAX');
+    expect(logic.planRepsDisplay({ name: 'Plank (deska klasyczna)', repsMin: 45, repsMax: 45 })).toBe('45');
+    expect(logic.planRepsDisplay({ name: 'Przysiad', repsMin: 2, repsMax: 2 })).toBe('1–2');
+    expect(logic.planRepsDisplay({ name: 'Przysiad', repsMin: 1, repsMax: 1 })).toBe('1');
   });
 });
 
@@ -118,6 +128,11 @@ describe('repButtonValues', () => {
 
   it('offers a single MAX button for open-ended sets', () => {
     expect(logic.repButtonValues({ repsMin: 10, repsMax: 'MAX' })).toEqual(['MAX']);
+  });
+
+  it('adds buttons below the target for a fixed rep count (5-5)', () => {
+    expect(logic.repButtonValues({ repsMin: 5, repsMax: 5 })).toEqual([3, 4, 5]);
+    expect(logic.repButtonValues({ repsMin: 2, repsMax: 2 })).toEqual([1, 2]);
   });
 
   it('falls back to 6/8/10/12 when the minimum is not a number', () => {
@@ -273,6 +288,14 @@ describe('week progression', () => {
     expect(logic.remainingWorkoutsThisWeek(fourHistory.slice(0, 3), 1, fourDays)).toEqual(['C']);
     expect(logic.applyWeekProgress(fourHistory, { currentWeek: 1 }, fourDays).settings.currentWeek).toBe(2);
     expect(logic.applyWeekProgress(fiveHistory, { currentWeek: 1 }, fiveDays).settings.currentWeek).toBe(2);
+  });
+
+  it('supports a two-day plan', () => {
+    const twoDays = logic.emptyPlan(2);
+    expect(logic.workoutIds(twoDays)).toEqual(['A', 'B']);
+    const history = ['A', 'B'].map((id, index) => session(1, id, `d${index}`, []));
+    expect(logic.remainingWorkoutsThisWeek(history.slice(0, 1), 1, twoDays)).toEqual(['B']);
+    expect(logic.applyWeekProgress(history, { currentWeek: 1 }, twoDays).settings.currentWeek).toBe(2);
   });
 });
 

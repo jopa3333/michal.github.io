@@ -859,14 +859,22 @@
     }
 
     .workout-selector-pills.many {
-      justify-content: flex-start;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      justify-content: stretch;
     }
 
-    .workout-selector-pills.many::-webkit-scrollbar { display: none; }
-    .workout-selector-pills.many .pill-btn { flex: 0 0 96px; }
+    .workout-selector-pills.many .pill-btn {
+      flex: none;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .workout-selector-pills.many .pill-btn:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
 
     .pill-btn {
       flex: 1;
@@ -2314,6 +2322,66 @@
       width: 1px;
       height: 1px;
       opacity: 0;
+    }
+
+    /* Import planu */
+    .import-modal {
+      max-height: min(84dvh, 640px);
+      overflow-y: auto;
+    }
+
+    .import-file-input {
+      width: 100%;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .import-file-name {
+      font-size: 0.78rem;
+      color: var(--accent-gold);
+      margin: 6px 0 0;
+    }
+
+    .import-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin: 6px 0 0;
+    }
+
+    .import-error {
+      font-size: 0.8rem;
+      color: #ff6b6b;
+      margin: 8px 0 0;
+    }
+
+    .import-preview {
+      margin-top: 4px;
+    }
+
+    .import-day {
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .import-day-name {
+      font-weight: 800;
+      color: var(--accent-gold);
+      margin-bottom: 6px;
+    }
+
+    .import-ex-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.82rem;
+      padding: 3px 0;
+    }
+
+    .import-ex-meta {
+      color: var(--text-muted);
+      white-space: nowrap;
     }
 
     /* ==========================================================================

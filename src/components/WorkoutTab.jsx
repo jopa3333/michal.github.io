@@ -1,4 +1,4 @@
-import { formatRecordedSet, formatTime, formatWeightDisplay, isBodyweightExercise, isTimedExercise, plateModeForExercise, repButtonValues, repsDisplay, weightStepValues, workoutIds } from '../logic.js';
+import { formatRecordedSet, formatTime, formatWeightDisplay, isBodyweightExercise, isTimedExercise, plateModeForExercise, repButtonValues, planRepsDisplay, weightStepValues, workoutIds } from '../logic.js';
 import { useT } from '../i18n.jsx';
 import { exerciseDisplayName, workoutDisplayName } from '../i18n/core.js';
 
@@ -57,14 +57,14 @@ function WorkoutPicker({ plan, settings, onStart, onSelect, onWeek }) {
               <li className="preview-item" key={ex.id}>
                 <span className="num">{index + 1}.</span>
                 <strong className="preview-exercise-name">{exerciseDisplayName(ex.name, lang)}</strong>
-                <span className="preview-exercise-reps">({ex.sets} × {repsDisplay(ex)}{isTimedExercise(ex) ? ' s' : ''})</span>
+                <span className="preview-exercise-reps">({ex.sets} × {planRepsDisplay(ex)}{isTimedExercise(ex) ? ' s' : ''})</span>
               </li>
             ))}
           </ul>
         </div>
 
         <div className="manual-picker-label">{t('start.otherWorkout')}</div>
-        <div className={`workout-selector-pills${ids.length > 4 ? ' many' : ''}`}>
+        <div className={`workout-selector-pills${ids.length > 3 ? ' many' : ''}`}>
           {ids.map(id => (
             <button type="button" key={id} className={`pill-btn${workoutId === id ? ' active' : ''}`} onClick={() => onSelect(id)}>
               {t('start.workoutPill', { id })}
@@ -118,7 +118,7 @@ function ActiveWorkout(props) {
           <div className="exercise-header-compact">
             <h2 className="exercise-name-header">{exerciseDisplayName(ex.name, lang)}</h2>
             <div className="exercise-tags">
-              <span className="tag">{t('workout.setsTag', { sets: ex.setsTarget, reps: repsDisplay(ex), unit: repUnit })}</span>
+              <span className="tag">{t('workout.setsTag', { sets: ex.setsTarget, reps: planRepsDisplay(ex), unit: repUnit })}</span>
               <span className="tag tag-tempo">{t('workout.tempoTag', { tempo: ex.tempo || '2010' })}</span>
               <span className="tag">{t('workout.restTag', { seconds: ex.restSeconds || 90 })}</span>
             </div>

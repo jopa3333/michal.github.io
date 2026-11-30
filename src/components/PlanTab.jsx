@@ -1,4 +1,4 @@
-import { formatWeightDisplay, isTimedExercise, progressionRuleText, repsDisplay, workoutIds } from '../logic.js';
+import { formatWeightDisplay, isTimedExercise, planRepsDisplay, progressionRuleText, workoutIds } from '../logic.js';
 import { useT } from '../i18n.jsx';
 import { exerciseDisplayName, planDisplayName, workoutDisplayName } from '../i18n/core.js';
 
@@ -55,7 +55,7 @@ export function PlanTab({ plan, planTab, onPlanTab, settings, savedCount, onOpen
                 <div>
                   <div className="plan-item-title">{index + 1}. {exerciseDisplayName(ex.name, lang)}</div>
                   <div className="plan-item-details" style={{ marginTop: 4 }}>
-                    <span>{t('plan.setsReps', { sets: ex.sets, reps: repsDisplay(ex) })}{isTimedExercise(ex) ? ' s' : ''}</span>
+                    <span>{t('plan.setsReps', { sets: ex.sets, reps: planRepsDisplay(ex) })}{isTimedExercise(ex) ? ' s' : ''}</span>
                     <span>{t('plan.tempo', { tempo: ex.tempo || '-' })}</span>
                     <span>{t('plan.rest', { n: ex.restSeconds })}</span>
                     <span>{t('plan.progress', { step: formatWeightDisplay(ex.progressionStep, lang, unit), unit, rule: progressionRuleText(ex.progressionType, lang) })}</span>

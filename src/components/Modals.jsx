@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { EXERCISE_CATEGORIES, EXERCISE_DATABASE, PLAN_TEMPLATES } from '../data.js';
 import { sendContact } from '../contact.js';
+import { importPlanFromFile, importPlanFromText, isImageFile } from '../plan-import.js';
 import { achievementsState, formatWeightDisplay, isBodyweightExercise, isTimedExercise, parseWeightInput, planCounts, platesForWeight, remainingWorkoutsThisWeek, toDisplayWeight, weekStreak, workoutIds } from '../logic.js';
 import { useT } from '../i18n.jsx';
 import {
@@ -276,7 +277,7 @@ export function SummaryModal({ data, history, plan, settings, onClose, onShare }
   );
 }
 
-export function SavedPlansModal({ plans, activeId, onLoad, onRename, onDuplicate, onDelete, onCreate, onOpenTemplates, onClose }) {
+export function SavedPlansModal({ plans, activeId, onLoad, onRename, onDuplicate, onDelete, onImport, onOpenTemplates, onClose }) {
   const { t, lang } = useT();
   return (
     <div className="modal-overlay" style={overlayStyle}>
@@ -329,7 +330,7 @@ export function SavedPlansModal({ plans, activeId, onLoad, onRename, onDuplicate
         </div>
 
         <div className="saved-plans-footer">
-          <button type="button" className="btn btn-gold btn-mini" onClick={onCreate}>{t('modals.newPlan')}</button>
+          <button type="button" className="btn btn-gold btn-mini" onClick={onImport}>{t('modals.importPlan')}</button>
           <button type="button" className="btn btn-outline btn-mini" onClick={onOpenTemplates}>{t('modals.templates')}</button>
           <button type="button" className="btn btn-outline btn-mini" onClick={onClose}>{t('common.close')}</button>
         </div>
@@ -338,11 +339,130 @@ export function SavedPlansModal({ plans, activeId, onLoad, onRename, onDuplicate
   );
 }
 
-export function SavePlanAsModal({ mode, defaultName, onConfirm, onClose }) {
+// Import planu z pliku (xlsx/csv/txt) albo wklejonego tekstu (np. skopiowanego z PDF).
+export function ImportPlanModal({ onImport, onClose }) {
   const { t } = useT();
+  const [pasted, setPasted] = useState('');
+  const [filePlan, setFilePlan] = useState(null);
+  const [fileName, setFileName] = useState('');
+  const [fileError, setFileError] = useState(null);
+  const [useFile, setUseFile] = useState(false);
+  const [name, setName] = useState('');
+  const [ocrProgress, setOcrProgress] = useState(null);
+
+  const parsed = useFile && filePlan
+    ? filePlan
+    : (pasted.trim() ? importPlanFromText(pasted) : null);
+  const totalExercises = parsed
+    ? parsed.days.reduce((sum, day) => sum + day.exercises.length, 0)
+    : 0;
+
+  const handleFile = async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    setFileError(null);
+    setOcrProgress(isImageFile(file) ? 0 : null);
+    try {
+      const plan = await importPlanFromFile(file, progress => setOcrProgress(progress));
+      setFilePlan(plan);
+      setFileName(file.name.replace(/\.[^.]+$/, ''));
+      setUseFile(true);
+      setName(current => current || file.name.replace(/\.[^.]+$/, ''));
+    } catch (error) {
+      setFilePlan(null);
+      setUseFile(false);
+      setFileError(error.message === 'xlsx-inflate-unsupported'
+        ? t('modals.importOldBrowser')
+        : (error.message === 'ocr-unavailable' ? t('modals.importOcrFailed') : t('modals.importBadFile')));
+    } finally {
+      setOcrProgress(null);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" style={overlayStyle}>
+      <div className="modal-box import-modal" style={{ maxWidth: 440 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <div className="modal-title" style={{ marginBottom: 0 }}>{t('modals.importTitle')}</div>
+          <button type="button" className="btn btn-outline btn-mini" onClick={onClose}>✕</button>
+        </div>
+        <p className="dashboard-card-text">{t('modals.importIntro')}</p>
+
+        <div className="contact-field-label">{t('modals.importFileLabel')}</div>
+        <input
+          type="file"
+          className="import-file-input"
+          accept=".xlsx,.csv,.tsv,.txt,image/*"
+          onChange={handleFile}
+        />
+        {ocrProgress !== null && (
+          <p className="import-file-name">{t('modals.importOcrProgress', { progress: ocrProgress })}</p>
+        )}
+        {fileName && !fileError && !ocrProgress && (
+          <p className="import-file-name">{fileName} — {t('modals.importFileLoaded')}</p>
+        )}
+        {fileError && <p className="import-error">{fileError}</p>}
+
+        <div className="contact-field-label">{t('modals.importPasteLabel')}</div>
+        <textarea
+          className="contact-textarea"
+          rows={5}
+          value={pasted}
+          placeholder={t('modals.importPastePlaceholder')}
+          onChange={event => { setPasted(event.target.value); setUseFile(false); }}
+        />
+        <p className="import-hint">{t('modals.importHint')}</p>
+
+        {parsed && totalExercises > 0 && (
+          <div className="import-preview">
+            <div className="contact-field-label">{t('modals.importPreviewTitle')} — {parsed.days.length} × {t('common.dayShort')} · {totalExercises} × {t('common.exercisesShort')}</div>
+            {parsed.days.map(day => (
+              <div key={day.name} className="import-day">
+                <div className="import-day-name">{day.name} ({day.exercises.length} × {t('common.exercisesShort')})</div>
+                {day.exercises.map((ex, index) => (
+                  <div key={index} className="import-ex-row">
+                    <span>{index + 1}. {ex.name}</span>
+                    <span className="import-ex-meta">{ex.sets} × {ex.repsMin}{ex.repsMax === 'MAX' ? '+' : (ex.repsMax !== ex.repsMin ? `–${ex.repsMax}` : '')}{ex.timed ? ' s' : ''} · {ex.rest} s</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {parsed && totalExercises === 0 && <p className="import-error">{t('modals.importEmpty')}</p>}
+
+        <div className="contact-field-label">{t('modals.importNameLabel')}</div>
+        <input
+          type="text"
+          className="contact-input"
+          value={name}
+          placeholder={t('modals.importNamePlaceholder')}
+          onChange={event => setName(event.target.value)}
+        />
+
+        <div className="modal-buttons">
+          <button type="button" className="btn btn-outline" onClick={onClose}>{t('common.close')}</button>
+          <button
+            type="button"
+            className="btn btn-gold"
+            disabled={totalExercises === 0}
+            onClick={() => onImport(parsed, name.trim() || fileName || t('modals.importNameDefault'))}
+          >
+            {t('modals.importButton')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SavePlanAsModal({ mode, defaultName, onConfirm, onClose }) {
+  const { t, lang } = useT();
   const [name, setName] = useState(defaultName);
+  const [nameEdited, setNameEdited] = useState(false);
   const [days, setDays] = useState('3');
   const title = mode === 'create_new' ? t('modals.createNew') : t('modals.saveAs');
+  const defaultNameForDays = count => planDisplayName(`Mój Nowy Plan ${count}-Dniowy`, lang);
   return (
     <div className="modal-overlay" style={overlayStyle}>
       <div className="modal-box" style={{ maxWidth: 340 }}>
@@ -357,13 +477,17 @@ export function SavePlanAsModal({ mode, defaultName, onConfirm, onClose }) {
             value={name}
             autoFocus
             onFocus={event => event.target.select()}
-            onChange={event => setName(event.target.value)}
+            onChange={event => { setName(event.target.value); setNameEdited(true); }}
           />
         </div>
         {mode === 'create_new' && (
           <div className="form-group">
             <label className="form-label">{t('modals.daysPerWeek')}</label>
-            <select className="modal-select" value={days} onChange={event => setDays(event.target.value)}>
+            <select className="modal-select" value={days} onChange={event => {
+              setDays(event.target.value);
+              if (!nameEdited) setName(defaultNameForDays(Number(event.target.value)));
+            }}>
+              <option value="2">{t('modals.days2')}</option>
               <option value="3">{t('modals.days3')}</option>
               <option value="4">{t('modals.days4')}</option>
               <option value="5">{t('modals.days5')}</option>

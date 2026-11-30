@@ -1,7 +1,7 @@
 export default {
   pl: {
     'plan.activeBadge': 'AKTYWNY PLAN TRENINGOWY',
-    'plan.myPlans': '📂 Moje Plany ({count})',
+    'plan.myPlans': '📂 Plany ({count})',
     'plan.saveAs': '💾 Zapisz jako',
     'plan.newPlan': '➕ Nowy plan',
     'plan.addExercise': '+ Dodaj ćwiczenie',

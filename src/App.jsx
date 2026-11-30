@@ -22,6 +22,7 @@ import {
   PlanDrawer,
   SavedPlansModal,
   SavePlanAsModal,
+  ImportPlanModal,
   SummaryModal,
   TemplateLibraryModal,
   WeightModal,
@@ -588,6 +589,50 @@ export default function App() {
     setModal(null);
   }
 
+  function createPlanFromImport(parsed, planName) {
+    if (!parsed || parsed.days.length === 0) return;
+    const now = new Date().toISOString();
+    const id = `plan_${Date.now()}`;
+    const ids = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const workouts = {};
+    const order = [];
+    parsed.days.slice(0, 6).forEach((day, dayIndex) => {
+      const workoutId = ids[dayIndex];
+      workouts[workoutId] = {
+        name: day.name || `TRENING ${String.fromCharCode(65 + dayIndex)}`,
+        exercises: day.exercises.map((ex, index) => ({
+          id: `ex_${Date.now()}_${dayIndex}_${index}`,
+          name: ex.name,
+          sets: ex.sets,
+          repsMin: ex.repsMin,
+          repsMax: ex.repsMax,
+          tempo: ex.tempo || '2010',
+          progressionStep: ex.step || 2.5,
+          restSeconds: ex.rest,
+          progressionType: 'top_all_sets',
+        })),
+      };
+      order.push(workoutId);
+    });
+    const nextPlan = {
+      id,
+      name: planName,
+      createdAt: now,
+      updatedAt: now,
+      workouts,
+      workoutOrder: order,
+      source: { type: 'import' },
+      availability: { type: 'included' },
+    };
+    const upserted = logic.upsertCurrentPlan(savedPlans, settings, plan, now);
+    setSavedPlans([...upserted, nextPlan]);
+    setPlan(workouts);
+    setPlanTab(order[0]);
+    setSettings({ ...settings, activePlanId: id, activePlanName: planName, selectedStartWorkoutId: order[0] });
+    setModal(null);
+    notify(t('app.planImported', { name: planName }), 'gold');
+  }
+
   function createPlanFromTemplate(templateId) {
     const template = PLAN_TEMPLATES.find(item => item.id === templateId);
     if (!template) return;
@@ -925,13 +970,15 @@ export default function App() {
             onRename={renamePlan}
             onDuplicate={duplicatePlan}
             onDelete={deletePlan}
-            onCreate={() => setModal({ kind: 'savePlanAs', mode: 'create_new' })}
+            onImport={() => setModal({ kind: 'importPlan' })}
             onOpenTemplates={() => setModal({ kind: 'templates' })}
             onClose={() => setModal(null)}
           />
         );
       case 'templates':
         return <TemplateLibraryModal onUse={createPlanFromTemplate} onClose={() => setModal(null)} />;
+      case 'importPlan':
+        return <ImportPlanModal onImport={createPlanFromImport} onClose={() => setModal(null)} />;
       case 'savePlanAs':
         return (
           <SavePlanAsModal
