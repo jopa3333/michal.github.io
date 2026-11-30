@@ -60,7 +60,6 @@ export function StartTab({
 
         <div className="dashboard-card">
           <div className="dashboard-card-title">{t('start.contactTitle')}</div>
-          <p className="dashboard-card-text">{t('start.contactText')}</p>
           <button type="button" className="btn btn-primary" onClick={onOpenContact}>
             {t('start.contactAction')}
           </button>

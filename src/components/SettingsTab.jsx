@@ -53,7 +53,6 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
         </div>
 
         <div className="settings-section-title">{t('settings.themeSection')}</div>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 12 }}>{t('settings.themeInfo')}</p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
           <span
             aria-hidden="true"
