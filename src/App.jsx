@@ -1056,7 +1056,6 @@ export default function App() {
             history={history}
             drive={settings.googleDrive || null}
             onContinue={() => goTab('workout')}
-            onOpenSettings={() => goTab('settings')}
             onOpenAchievements={() => setModal({ kind: 'achievements' })}
             onOpenContact={() => setModal({ kind: 'contact' })}
             onDriveLogin={driveLogin}

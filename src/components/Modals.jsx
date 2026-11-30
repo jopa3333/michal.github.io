@@ -627,6 +627,7 @@ export function ContactModal({ onClose, onNotify }) {
   const [email, setEmail] = useState('');
   const [trap, setTrap] = useState('');
   const [sending, setSending] = useState(false);
+  const [topicsOpen, setTopicsOpen] = useState(false);
 
   const send = async () => {
     if (sending) return;
@@ -653,21 +654,32 @@ export function ContactModal({ onClose, onNotify }) {
           <button type="button" className="btn btn-outline btn-mini" onClick={onClose}>✕</button>
         </div>
         <p className="dashboard-card-text">{t('modals.contactIntro')}</p>
-        <div className="contact-field-label">{t('modals.contactTopic')}</div>
-        <div className="contact-topics" role="radiogroup" aria-label={t('modals.contactTopic')}>
-          {CONTACT_TOPICS.map(id => (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={topic === id}
-              className={`contact-topic${topic === id ? ' active' : ''}`}
-              onClick={() => setTopic(id)}
-            >
-              {t(`modals.contactTopic${id.charAt(0).toUpperCase()}${id.slice(1)}`)}
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          className="settings-collapse-header"
+          style={{ marginTop: 4, marginBottom: topicsOpen ? 10 : 0 }}
+          aria-expanded={topicsOpen}
+          onClick={() => setTopicsOpen(current => !current)}
+        >
+          <span>{t('modals.contactTopic')}: {t(`modals.contactTopic${topic.charAt(0).toUpperCase()}${topic.slice(1)}`)}</span>
+          <span className="settings-collapse-chevron" aria-hidden="true">{topicsOpen ? '▾' : '▸'}</span>
+        </button>
+        {topicsOpen && (
+          <div className="contact-topics" role="radiogroup" aria-label={t('modals.contactTopic')} style={{ marginBottom: 10 }}>
+            {CONTACT_TOPICS.map(id => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={topic === id}
+                className={`contact-topic${topic === id ? ' active' : ''}`}
+                onClick={() => { setTopic(id); setTopicsOpen(false); }}
+              >
+                {t(`modals.contactTopic${id.charAt(0).toUpperCase()}${id.slice(1)}`)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="contact-field-label">{t('modals.contactMessage')}</div>
         <textarea
           className="contact-textarea"

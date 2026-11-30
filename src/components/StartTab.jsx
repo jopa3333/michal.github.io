@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { achievementsState, weekStreak } from '../logic.js';
 import { useT } from '../i18n.jsx';
 import { dateLocale } from '../i18n/core.js';
@@ -5,10 +6,11 @@ import { dateLocale } from '../i18n/core.js';
 // Start is now the account/dashboard hub; the workout picker hero lives in WorkoutTab.
 export function StartTab({
   settings, session, history, drive,
-  onContinue, onOpenSettings, onOpenAchievements, onOpenContact,
+  onContinue, onOpenAchievements, onOpenContact,
   onDriveLogin, onDriveBackup, onDriveRestore, onDriveAuto, onDriveLogout, driveBusy,
 }) {
   const { t, lang } = useT();
+  const [driveActionsOpen, setDriveActionsOpen] = useState(false);
   const total = Number.isSafeInteger(settings.completedWorkoutCount) && settings.completedWorkoutCount >= 0
     ? settings.completedWorkoutCount
     : history.length;
@@ -65,16 +67,8 @@ export function StartTab({
           </button>
         </div>
 
-        <div className="dashboard-card">
-          <div className="dashboard-card-title">💾 {t('start.backupTitle')}</div>
-          <p className="dashboard-card-text">{t('start.backupText')}</p>
-          <button type="button" className="btn btn-outline" onClick={onOpenSettings}>
-            {t('start.backupAction')}
-          </button>
-        </div>
-
         {drive && drive.email ? (
-          <div className="dashboard-card">
+          <div className="dashboard-card google-card">
             <div className="dashboard-card-title">🔐 {drive.email}</div>
             <p className="dashboard-card-text">
               {drive.lastBackupAt
@@ -90,20 +84,32 @@ export function StartTab({
               <span>{t('settings.driveAutoBackup')}</span>
               <input type="checkbox" id="driveAutoBackupToggleStart" style={{ width: 20, height: 20 }} checked={Boolean(drive.autoBackup)} onChange={event => onDriveAuto(event.target.checked)} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 8 }}>
-              <button type="button" className="btn btn-outline" style={{ borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)' }} disabled={driveBusy === 'restore'} onClick={onDriveBackup}>
-                ☁️ {t('settings.driveBackupNow')}
-              </button>
-              <button type="button" className="btn btn-outline" disabled={driveBusy === 'restore'} onClick={onDriveRestore}>
-                ♻️ {t('settings.driveRestore')}
-              </button>
-              <button type="button" className="btn btn-outline" style={{ fontSize: '0.8rem' }} onClick={onDriveLogout}>
-                {t('settings.driveLogout')}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="settings-collapse-header"
+              style={{ marginTop: 8 }}
+              aria-expanded={driveActionsOpen}
+              onClick={() => setDriveActionsOpen(current => !current)}
+            >
+              <span>{t('settings.driveActions')}</span>
+              <span className="settings-collapse-chevron" aria-hidden="true">{driveActionsOpen ? '▾' : '▸'}</span>
+            </button>
+            {driveActionsOpen && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+                <button type="button" className="btn btn-outline" style={{ borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)' }} disabled={driveBusy === 'restore'} onClick={onDriveBackup}>
+                  ☁️ {t('settings.driveBackupNow')}
+                </button>
+                <button type="button" className="btn btn-outline" disabled={driveBusy === 'restore'} onClick={onDriveRestore}>
+                  ♻️ {t('settings.driveRestore')}
+                </button>
+                <button type="button" className="btn btn-outline" style={{ fontSize: '0.8rem' }} onClick={onDriveLogout}>
+                  {t('settings.driveLogout')}
+                </button>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="dashboard-card">
+          <div className="dashboard-card google-card">
             <div className="dashboard-card-title">🔐 {t('start.googleTitle')}</div>
             <p className="dashboard-card-text">{t('start.googleText')}</p>
             <button type="button" className="btn btn-primary" disabled={driveBusy === 'login'} onClick={onDriveLogin}>

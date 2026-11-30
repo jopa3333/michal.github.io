@@ -2152,6 +2152,54 @@
       margin-top: 16px;
     }
 
+    .settings-collapse-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 4px;
+      flex: 1;
+    }
+
+    /* Karta Ustawień rozciąga się na całą wolną wysokość ekranu,
+       a stopka (tagline) spada na sam dół karty. */
+    #view-settings.active {
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+    }
+
+    #view-settings.active > .card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .settings-collapse-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 10px 12px;
+      background: rgba(var(--border-rgb), 0.25);
+      border: 1px solid rgba(var(--border-rgb), 0.4);
+      border-radius: 10px;
+      color: var(--accent-gold);
+      font-size: 0.95rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      cursor: pointer;
+    }
+
+    .settings-collapse-chevron {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .settings-collapse-body {
+      padding-top: 4px;
+    }
+
     .settings-row {
       display: flex;
       justify-content: space-between;
@@ -2533,6 +2581,30 @@
       margin-bottom: 12px;
     }
 
+    /* Kompaktowa karta Konta Google na pulpicie — węższa i niższa. */
+    .google-card {
+      padding: 12px 14px;
+    }
+
+    .google-card .dashboard-card-title {
+      margin-bottom: 4px;
+      font-size: 0.9rem;
+    }
+
+    .google-card .dashboard-card-text {
+      font-size: 0.8rem;
+      margin-bottom: 10px;
+    }
+
+    .google-card .settings-row.compact {
+      padding: 5px 0;
+    }
+
+    .google-card .btn {
+      font-size: 0.85rem;
+      padding: 8px 12px;
+    }
+
     .badge-soon {
       display: inline-block;
       background: rgba(var(--accent-rgb), 0.15);
@@ -2614,6 +2686,22 @@
       text-align: left;
       cursor: pointer;
       font: inherit;
+      padding: 12px 14px;
+    }
+
+    .dashboard-badges .dashboard-card-title {
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+    }
+
+    .dashboard-badges .badge-icons {
+      font-size: 1.2rem;
+      margin-bottom: 6px;
+    }
+
+    .dashboard-badges .dashboard-card-text {
+      font-size: 0.8rem;
+      margin-bottom: 0;
     }
 
     .badge-icons {
