@@ -2,11 +2,12 @@ import { useRef, useState } from 'react';
 import { useT } from '../i18n.jsx';
 import { THEMES } from '../themes.js';
 
-function Collapse({ title, open, onToggle, children }) {
+function Collapse({ id, title, open, onToggle, children }) {
   return (
     <div>
       <button
         type="button"
+        id={id}
         className="settings-collapse-header"
         aria-expanded={open}
         onClick={onToggle}
@@ -19,7 +20,7 @@ function Collapse({ title, open, onToggle, children }) {
   );
 }
 
-export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, onExportCsv, onExportXlsx, onImport, onClear, onUnit, onAutoRest, activeTheme, onTheme }) {
+export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, onExportCsv, onExportXlsx, onImport, onClear, onUnit, onAutoRest, onShowTutorial, activeTheme, onTheme }) {
   const { t, lang, setLang } = useT();
   const fileInput = useRef(null);
   const [openSection, setOpenSection] = useState('locale');
@@ -30,7 +31,7 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
         <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-gold)', marginBottom: 16 }}>{t('settings.title')}</h2>
 
         <div className="settings-collapse-list">
-          <Collapse title={t('settings.localeSection')} open={openSection === 'locale'} onToggle={() => toggle('locale')}>
+          <Collapse id="settings-collapse-locale" title={t('settings.localeSection')} open={openSection === 'locale'} onToggle={() => toggle('locale')}>
             <div className="settings-row compact">
               <span>{t('common.language')}</span>
               <div style={{ display: 'flex', gap: 8 }}>
@@ -47,7 +48,7 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
             </div>
           </Collapse>
 
-          <Collapse title={t('settings.soundSection')} open={openSection === 'sound'} onToggle={() => toggle('sound')}>
+          <Collapse id="settings-collapse-sound" title={t('settings.soundSection')} open={openSection === 'sound'} onToggle={() => toggle('sound')}>
             <div className="settings-row">
               <span>{t('settings.sounds')}</span>
               <input type="checkbox" id="settingSoundToggle" style={{ width: 20, height: 20 }} checked={settings.soundEnabled !== false} onChange={event => onSound(event.target.checked)} />
@@ -68,7 +69,7 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
             </p>
           </Collapse>
 
-          <Collapse title={t('settings.backup')} open={openSection === 'backup'} onToggle={() => toggle('backup')}>
+          <Collapse id="settings-collapse-backup" title={t('settings.backup')} open={openSection === 'backup'} onToggle={() => toggle('backup')}>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '10px 0 12px' }}>
               {t('settings.backupInfo')}
             </p>
@@ -94,7 +95,7 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
             </div>
           </Collapse>
 
-          <Collapse title={t('settings.themeSection')} open={openSection === 'theme'} onToggle={() => toggle('theme')}>
+          <Collapse id="settings-collapse-theme" title={t('settings.themeSection')} open={openSection === 'theme'} onToggle={() => toggle('theme')}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '12px 0' }}>
               <span
                 aria-hidden="true"
@@ -119,9 +120,12 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
             </div>
           </Collapse>
 
-          <Collapse title={t('settings.dataSection')} open={openSection === 'data'} onToggle={() => toggle('data')}>
+          <Collapse id="settings-collapse-data" title={t('settings.dataSection')} open={openSection === 'data'} onToggle={() => toggle('data')}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '12px 0' }}>
               <button type="button" className="btn btn-danger" onClick={onClear}>{t('settings.clear')}</button>
+              <button type="button" id="showTutorialBtn" className="btn btn-outline" style={{ borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)' }} onClick={onShowTutorial}>
+                {t('settings.showTutorial')}
+              </button>
             </div>
           </Collapse>
         </div>

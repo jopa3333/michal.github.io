@@ -5,6 +5,7 @@ export const KEYS = {
   history: 'trening2026_history_v1',
   settings: 'trening2026_settings_v1',
   active: 'trening2026_active_session_v1',
+  tutorialDone: 'trening2026_tutorial_done_v1',
 };
 
 const memoryStore = {};

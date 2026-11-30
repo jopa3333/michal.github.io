@@ -16,7 +16,7 @@ export function PlanTab({ plan, planTab, onPlanTab, settings, savedCount, onOpen
       <div className="plan-management-card">
         <div className="plan-mgmt-header">
           <span className="plan-mgmt-badge">{t('plan.activeBadge')}</span>
-          <button type="button" className="btn btn-outline btn-mini" onClick={onOpenSaved} style={{ whiteSpace: 'nowrap' }}>
+          <button type="button" id="planSavedPlansBtn" className="btn btn-outline btn-mini" onClick={onOpenSaved} style={{ whiteSpace: 'nowrap' }}>
             {myPlansBefore}<span>{savedCount}</span>{myPlansAfter}
           </button>
           <h3 className="plan-mgmt-title" title={activePlanName}>{activePlanName}</h3>
@@ -24,7 +24,7 @@ export function PlanTab({ plan, planTab, onPlanTab, settings, savedCount, onOpen
         <div className="plan-mgmt-actions">
           <button type="button" className="btn btn-outline btn-mini plan-mgmt-action" onClick={onSaveAs}>{t('plan.saveAs')}</button>
           <button type="button" className="btn btn-gold btn-mini plan-mgmt-action" onClick={onCreate}>{t('plan.newPlan')}</button>
-          <button type="button" className="btn btn-primary btn-mini plan-mgmt-action" onClick={onAdd}>
+          <button type="button" id="planAddExerciseBtn" className="btn btn-primary btn-mini plan-mgmt-action" onClick={onAdd}>
             {t('plan.addExercise')}
           </button>
         </div>

@@ -60,7 +60,7 @@ export function StartTab({
           <p className="dashboard-card-text">{t('start.streakLine', { count: streak })}</p>
         </button>
 
-        <div className="dashboard-card">
+        <div className="dashboard-card" id="startContactCard">
           <div className="dashboard-card-title">{t('start.contactTitle')}</div>
           <button type="button" className="btn btn-primary" onClick={onOpenContact}>
             {t('start.contactAction')}

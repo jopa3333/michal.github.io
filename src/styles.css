@@ -2779,3 +2779,58 @@
     .achievement-row.earned .achievement-status {
       color: var(--accent-gold);
     }
+
+    /* Tutorial: przyciemniony ekran z podświetlonym elementem (spotlight)
+       i dymkiem z opisem kroku. */
+    .tutorial-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+    }
+
+    .tutorial-spotlight {
+      position: fixed;
+      border-radius: 12px;
+      border: 2px solid var(--accent-gold);
+      box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.72);
+      pointer-events: none;
+      transition: top 0.3s ease, left 0.3s ease, width 0.3s ease, height 0.3s ease;
+    }
+
+    .tutorial-tip {
+      position: fixed;
+      background: var(--bg-card);
+      border: 1px solid var(--accent-gold);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transition: top 0.3s ease, left 0.3s ease;
+    }
+
+    .tutorial-tip-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--accent-gold);
+      margin-bottom: 6px;
+    }
+
+    .tutorial-tip-text {
+      font-size: 0.85rem;
+      color: var(--text-main);
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .tutorial-tip-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tutorial-tip-counter {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }

@@ -30,6 +30,7 @@ import {
   AchievementsModal,
   ContactModal,
 } from './components/Modals.jsx';
+import { Tutorial, tutorialSteps } from './components/Tutorial.jsx';
 
 const TICK_MS = 400;
 const TOAST_MS = 2600;
@@ -134,6 +135,18 @@ export default function App() {
   const [modal, setModal] = useState(null);
   const [historyFilters, setHistoryFilters] = useState(DEFAULT_HISTORY_FILTERS);
   const [showLangGate, setShowLangGate] = useState(isFirstRun);
+  // Onboarding tutorial: runs right after the first language choice,
+  // or on demand from Settings. The done flag lives in storage.
+  const [showTutorial, setShowTutorial] = useState(false);
+
+  const startTutorial = () => {
+    setModal(null);
+    setShowTutorial(true);
+  };
+  const finishTutorial = () => {
+    setShowTutorial(false);
+    saveToStorage(KEYS.tutorialDone, true);
+  };
 
   const timerRef = useRef(timer);
   timerRef.current = timer;
@@ -1149,6 +1162,7 @@ export default function App() {
             onExportXlsx={() => exportXlsx(history)}
             onImport={importFile}
             onClear={clearHistory}
+            onShowTutorial={startTutorial}
             onUnit={changeUnit}
             onAutoRest={enabled => toggleSetting('autoStartRest', enabled, t('settings.autoRest'))}
             activeTheme={settings.theme || 'ocean'}
@@ -1168,7 +1182,15 @@ export default function App() {
       </nav>
 
       {renderModal()}
-      {showLangGate && <LanguageGate onChoose={chosen => { setLang(chosen); setShowLangGate(false); }} />}
+      {showLangGate && <LanguageGate onChoose={chosen => { setLang(chosen); setShowLangGate(false); setShowTutorial(true); }} />}
+      {showTutorial && !showLangGate && (
+        <Tutorial
+          steps={tutorialSteps(t)}
+          onGoTab={goTab}
+          onDone={finishTutorial}
+          onSkip={finishTutorial}
+        />
+      )}
     </>
   );
 }
