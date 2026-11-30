@@ -571,66 +571,9 @@ export async function readXlsx(bytes) {
   return parseSheetRows(sheetXml, sharedStrings);
 }
 
-// ---- OCR: zdjęcie rozpiski → tekst (Tesseract.js z CDN, ładowany przy użyciu) ----
-const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-const IMAGE_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
-
-let tesseractPromise = null;
-
-function loadTesseract() {
-  if (!tesseractPromise) {
-    tesseractPromise = new Promise((resolve, reject) => {
-      if (typeof document === 'undefined' || typeof window === 'undefined') {
-        reject(new Error('ocr-unavailable'));
-        return;
-      }
-      if (window.Tesseract) { resolve(window.Tesseract); return; }
-      const script = document.createElement('script');
-      script.src = TESSERACT_CDN;
-      script.async = true;
-      script.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('ocr-unavailable')));
-      script.onerror = () => reject(new Error('ocr-unavailable'));
-      document.head.appendChild(script);
-    });
-  }
-  return tesseractPromise;
-}
-
-export function isImageFile(file) {
-  return IMAGE_RE.test(String(file.name || '')) || String(file.type || '').startsWith('image/');
-}
-
-export async function ocrImage(file, onProgress, options) {
-  const Tesseract = await loadTesseract();
-  const params = options && options.pageseg ? { tessedit_pageseg_mode: String(options.pageseg) } : {};
-  const result = await Tesseract.recognize(file, 'pol+eng', {
-    ...params,
-    ...(onProgress ? {
-      logger: message => {
-        if (message.status === 'recognizing text' && typeof message.progress === 'number') {
-          onProgress(Math.round(message.progress * 100));
-        }
-      },
-    } : {}),
-  });
-  return String(result && result.data && result.data.text ? result.data.text : '');
-}
-
 // ---- Wspólne wejście: plik → plan ----
-export async function importPlanFromFile(file, onProgress) {
+export async function importPlanFromFile(file) {
   const name = String(file.name || '').toLowerCase();
-  if (isImageFile(file)) {
-    const firstPass = await ocrImage(file, onProgress);
-    const parsed = parsePlanText(firstPass);
-    // Zdjęcia z kolorowych planów potrafią wyjść puste w trybie domyślnym —
-    // wtedy drugie podejście w trybie "sparse" (tekst rozrzucony po stronie).
-    if (parsed.days.length === 0) {
-      const secondPass = await ocrImage(file, null, { pageseg: 11 });
-      const retry = parsePlanText(secondPass);
-      if (retry.days.length > 0) return retry;
-    }
-    return parsed;
-  }
   if (name.endsWith('.xlsx') || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
     const rows = await readXlsx(new Uint8Array(await file.arrayBuffer()));
     return tableToPlan(rows);

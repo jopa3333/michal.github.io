@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { EXERCISE_CATEGORIES, EXERCISE_DATABASE, PLAN_TEMPLATES } from '../data.js';
 import { sendContact } from '../contact.js';
-import { importPlanFromFile, importPlanFromText, isImageFile } from '../plan-import.js';
+import { importPlanFromFile, importPlanFromText } from '../plan-import.js';
 import { achievementsState, formatWeightDisplay, isBodyweightExercise, isTimedExercise, parseWeightInput, planCounts, platesForWeight, remainingWorkoutsThisWeek, toDisplayWeight, weekStreak, workoutIds } from '../logic.js';
 import { useT } from '../i18n.jsx';
 import {
@@ -348,7 +348,6 @@ export function ImportPlanModal({ onImport, onClose }) {
   const [fileError, setFileError] = useState(null);
   const [useFile, setUseFile] = useState(false);
   const [name, setName] = useState('');
-  const [ocrProgress, setOcrProgress] = useState(null);
 
   const parsed = useFile && filePlan
     ? filePlan
@@ -361,9 +360,8 @@ export function ImportPlanModal({ onImport, onClose }) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     setFileError(null);
-    setOcrProgress(isImageFile(file) ? 0 : null);
     try {
-      const plan = await importPlanFromFile(file, progress => setOcrProgress(progress));
+      const plan = await importPlanFromFile(file);
       setFilePlan(plan);
       setFileName(file.name.replace(/\.[^.]+$/, ''));
       setUseFile(true);
@@ -373,9 +371,7 @@ export function ImportPlanModal({ onImport, onClose }) {
       setUseFile(false);
       setFileError(error.message === 'xlsx-inflate-unsupported'
         ? t('modals.importOldBrowser')
-        : (error.message === 'ocr-unavailable' ? t('modals.importOcrFailed') : t('modals.importBadFile')));
-    } finally {
-      setOcrProgress(null);
+        : t('modals.importBadFile'));
     }
   };
 
@@ -392,13 +388,10 @@ export function ImportPlanModal({ onImport, onClose }) {
         <input
           type="file"
           className="import-file-input"
-          accept=".xlsx,.csv,.tsv,.txt,image/*"
+          accept=".xlsx,.csv,.tsv,.txt"
           onChange={handleFile}
         />
-        {ocrProgress !== null && (
-          <p className="import-file-name">{t('modals.importOcrProgress', { progress: ocrProgress })}</p>
-        )}
-        {fileName && !fileError && !ocrProgress && (
+        {fileName && !fileError && (
           <p className="import-file-name">{fileName} — {t('modals.importFileLoaded')}</p>
         )}
         {fileError && <p className="import-error">{fileError}</p>}
