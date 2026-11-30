@@ -96,6 +96,29 @@ export function isDayHeader(line) {
   return DAY_HEADER_RE.test(trimmed);
 }
 
+// ---- Nagłówek sekcji rozgrzewki (kolorowe plany często mają ją nad treningami) ----
+const WARMUP_HEADER_RE = /^[\s>*#•▪-]*(?:rozgrzewka|rozgrzewkę|warm\s?-?\s?up|warmup)\b[\s:–—-]*.{0,40}$/i;
+
+export function isWarmupHeader(line) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 45) return false;
+  if (/\d\s*[x×]\s*\d/.test(trimmed)) return false;
+  return WARMUP_HEADER_RE.test(trimmed);
+}
+
+// ---- Nagłówki sekcji z opisami, które nie są treningami ----
+// Instrukcje, progresja, uwagi — po nich następują zdania, które OCR i parser
+// brały wcześniej za ćwiczenia. Pomijamy całą sekcję do najbliższego
+// nagłówka treningu.
+const SKIP_SECTION_RE = /^[\s>*#•▪-]*(?:instrukcj\w*|progresj\w*|uwag\w*|notatk\w*|zasad\w*|objaśnien\w*|wyjaśnien\w*|opis planu)\b[\s:–—-]*.{0,40}$/i;
+
+export function isSkipSectionHeader(line) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 45) return false;
+  if (/\d\s*[x×]\s*\d/.test(trimmed)) return false;
+  return SKIP_SECTION_RE.test(trimmed);
+}
+
 // ---- Parsowanie jednej linii opisującej ćwiczenie ----
 // Zwraca { name, sets, repsMin, repsMax, rest, tempo, timed, step } albo null.
 export function parseExerciseLine(rawLine) {
@@ -182,6 +205,17 @@ export function parseExerciseLine(rawLine) {
   const hasNumbers = Boolean(xr || restMatch || tempoMatch);
   if (!hasNumbers && !findDbEntry(name) && (words.length < 3 || letterCount < 12)) return null;
 
+  // Rozgrzewka wpleciona w dzień treningowy ("Na stojąco rozgrzewka szyji…")
+  // to nie ćwiczenie właściwego treningu.
+  if (/rozgrzewk/i.test(name)) return null;
+
+  // Zdania z instrukcji/opisów planów (sekcje "Instrukcja", "Progresja", "Uwagi")
+  // potrafią być długie i udawać ćwiczenia — żaden przepis na ćwiczenie tak nie brzmi.
+  if (/wykonujesz|używasz|wliczasz|zwiększa(?:j|nie|nie j)|nie zmieniaj|nie zmieniaj|co tydzień|zacznij\b|musisz|powinieneś|możesz zacząć|od razu|w miarę możliwości/i.test(name)) return null;
+
+  // Długa proza bez żadnych liczb (serii/powtórzeń/przerwy) — nie ćwiczenie.
+  if (!hasNumbers && !findDbEntry(name) && (words.length > 8 || letterCount > 60)) return null;
+
   return withDbDefaults({
     name,
     sets: sets || DEFAULT_SETS,
@@ -220,21 +254,42 @@ function nextDay(days, explicitName) {
 }
 
 export function parsePlanText(text) {
+  const warnings = [];
+  // Pierwsze podejście: sekcje rozgrzewki (nagłówek "ROZGRZEWKA" i wszystko
+  // po nim aż do najbliższego nagłówka treningu) pomijamy — to nie jest dzień
+  // treningowy. Jeśli w tekście nie było żadnego nagłówka treningu, pomijanie
+  // zjadłoby całą rozpiskę — wtedy parsujemy jeszcze raz bez niego.
+  const strict = parseTextLines(text, true, warnings);
+  if (strict.days.length > 0 || strict.sawDayHeader) return { days: strict.days, warnings };
+  return { days: parseTextLines(text, false, warnings).days, warnings };
+}
+
+function parseTextLines(text, skipWarmup, warnings) {
   const days = [];
   let current = null;
   let lastNumber = null;
-  const warnings = [];
+  let skippingWarmup = false;
+  let sawDayHeader = false;
   for (const rawLine of String(text || '').split(/\r?\n/)) {
     const line = rawLine.trim();
-    // Pusty wiersz kończy bieżący dzień: trenerzy rozdzielają treningi enterem,
-    // bez nagłówków "Trening A/B/C".
-    if (!line) {
+    if (isDayHeader(line)) {
+      sawDayHeader = true;
+      skippingWarmup = false;
+      current = nextDay(days, dayNameFromHeader(line, DAY_HEADER_RE.exec(line)));
+      lastNumber = null;
+      continue;
+    }
+    if (skipWarmup && (isWarmupHeader(line) || isSkipSectionHeader(line))) {
+      skippingWarmup = true;
       current = null;
       lastNumber = null;
       continue;
     }
-    if (isDayHeader(line)) {
-      current = nextDay(days, dayNameFromHeader(line, DAY_HEADER_RE.exec(line)));
+    if (skippingWarmup) continue;
+    // Pusty wiersz kończy bieżący dzień: trenerzy rozdzielają treningi enterem,
+    // bez nagłówków "Trening A/B/C".
+    if (!line) {
+      current = null;
       lastNumber = null;
       continue;
     }
@@ -252,7 +307,7 @@ export function parsePlanText(text) {
     if (!current) current = nextDay(days);
     current.exercises.push(exercise);
   }
-  return { days: days.filter(day => day.exercises.length > 0), warnings };
+  return { days: days.filter(day => day.exercises.length > 0), sawDayHeader };
 }
 
 // ---- CSV ----
@@ -545,15 +600,19 @@ export function isImageFile(file) {
   return IMAGE_RE.test(String(file.name || '')) || String(file.type || '').startsWith('image/');
 }
 
-export async function ocrImage(file, onProgress) {
+export async function ocrImage(file, onProgress, options) {
   const Tesseract = await loadTesseract();
-  const result = await Tesseract.recognize(file, 'pol', onProgress ? {
-    logger: message => {
-      if (message.status === 'recognizing text' && typeof message.progress === 'number') {
-        onProgress(Math.round(message.progress * 100));
-      }
-    },
-  } : undefined);
+  const params = options && options.pageseg ? { tessedit_pageseg_mode: String(options.pageseg) } : {};
+  const result = await Tesseract.recognize(file, 'pol+eng', {
+    ...params,
+    ...(onProgress ? {
+      logger: message => {
+        if (message.status === 'recognizing text' && typeof message.progress === 'number') {
+          onProgress(Math.round(message.progress * 100));
+        }
+      },
+    } : {}),
+  });
   return String(result && result.data && result.data.text ? result.data.text : '');
 }
 
@@ -561,8 +620,16 @@ export async function ocrImage(file, onProgress) {
 export async function importPlanFromFile(file, onProgress) {
   const name = String(file.name || '').toLowerCase();
   if (isImageFile(file)) {
-    const text = await ocrImage(file, onProgress);
-    return parsePlanText(text);
+    const firstPass = await ocrImage(file, onProgress);
+    const parsed = parsePlanText(firstPass);
+    // Zdjęcia z kolorowych planów potrafią wyjść puste w trybie domyślnym —
+    // wtedy drugie podejście w trybie "sparse" (tekst rozrzucony po stronie).
+    if (parsed.days.length === 0) {
+      const secondPass = await ocrImage(file, null, { pageseg: 11 });
+      const retry = parsePlanText(secondPass);
+      if (retry.days.length > 0) return retry;
+    }
+    return parsed;
   }
   if (name.endsWith('.xlsx') || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
     const rows = await readXlsx(new Uint8Array(await file.arrayBuffer()));

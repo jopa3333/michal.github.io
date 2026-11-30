@@ -103,6 +103,36 @@ describe('parsePlanText', () => {
     expect(plan.days).toHaveLength(1);
     expect(plan.days[0].exercises).toHaveLength(2);
   });
+
+  it('skips a warm-up section before the first training header', () => {
+    const text = [
+      'ROZGRZEWKA',
+      'Rower 5 min',
+      'Krążenia ramion 2x15',
+      'TRENING A',
+      'Przysiad 3x8-12',
+      '',
+      'TRENING B',
+      'Martwy ciąg 3x6-8',
+    ].join('\n');
+    const plan = parsePlanText(text);
+    expect(plan.days).toHaveLength(2);
+    expect(plan.days.map(day => day.name)).toEqual(['TRENING A', 'TRENING B']);
+    expect(plan.days[0].exercises.map(ex => ex.name)).toEqual(['Przysiad']);
+  });
+
+  it('falls back to keeping warm-up lines when no training header follows', () => {
+    const text = [
+      'ROZGRZEWKA',
+      'Rower 5 min',
+      '',
+      'Przysiad 3x8-12',
+    ].join('\n');
+    const plan = parsePlanText(text);
+    // Bez nagłówka treningu nie ryzykujemy: rozgrzewka zostaje jako osobny dzień.
+    expect(plan.days).toHaveLength(2);
+    expect(plan.days[1].exercises.map(ex => ex.name)).toEqual(['Przysiad']);
+  });
 });
 
 describe('parseCsv and tableToPlan', () => {
