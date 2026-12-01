@@ -16,8 +16,8 @@ export function tutorialSteps(t) {
     { tab: 'plan', target: '#planAddExerciseBtn', title: t('tutorial.planAddTitle'), text: t('tutorial.planAddText') },
     { tab: 'plan', target: '#planSavedPlansBtn', title: t('tutorial.plansTitle'), text: t('tutorial.plansText') },
     { tab: 'history', target: '#nav-history', title: t('tutorial.historyTitle'), text: t('tutorial.historyText') },
-    { tab: 'settings', target: '#settings-collapse-backup', title: t('tutorial.backupTitle'), text: t('tutorial.backupText') },
     { tab: 'settings', target: '#settings-collapse-data', title: t('tutorial.driveTitle'), text: t('tutorial.driveText') },
+    { tab: 'settings', target: '#settings-collapse-backup', title: t('tutorial.backupTitle'), text: t('tutorial.backupText') },
     { tab: 'start', target: '#startContactCard', title: t('tutorial.contactTitle'), text: t('tutorial.contactText') },
     { title: t('tutorial.endTitle'), text: t('tutorial.endText') },
   ];
