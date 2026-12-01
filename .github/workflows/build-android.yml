@@ -28,18 +28,21 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew bundleRelease assembleRelease --no-daemon
-      - name: Publish unsigned packages to a pre-release
+          set -o pipefail
+          ./gradlew bundleRelease assembleRelease --no-daemon 2>&1 | tee /tmp/gradle.log
+      - name: Publish packages and build log to a pre-release
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="android-build-${GITHUB_RUN_NUMBER}"
           mkdir -p out
-          cp android/app/build/outputs/bundle/release/app-release.aab out/Trecord-unsigned.aab || true
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Trecord-unsigned.apk || true
+          cp android/app/build/outputs/bundle/release/app-release.aab out/Trecord-unsigned.aab 2>/dev/null || true
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Trecord-unsigned.apk 2>/dev/null || true
+          cp /tmp/gradle.log out/gradle.log
           ls -la out
           gh release create "$TAG" out/* \
             --title "Android build $GITHUB_RUN_NUMBER" \
-            --notes "Unsigned Capacitor build of Trecord (pl.trecord.app). Sign locally before uploading to Google Play." \
+            --notes "Capacitor build of Trecord (pl.trecord.app). Unsigned packages — sign locally before uploading to Google Play. gradle.log contains the build output." \
             --prerelease \
             --target android-app
