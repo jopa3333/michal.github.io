@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "pl.trecord.app",
+    "sha256_cert_fingerprints": ["48:76:31:39:C0:D7:43:25:83:DD:77:81:A2:AD:A3:39:73:07:59:1D:EC:17:67:EA:23:2C:50:11:06:D1:A4:5E"]
+  }
+}]
