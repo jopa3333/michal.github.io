@@ -1,0 +1,45 @@
+name: Build Android (Capacitor)
+
+on:
+  push:
+    branches: [android-app]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build AAB + APK (unsigned)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease assembleRelease --no-daemon
+      - name: Publish unsigned packages to a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-build-${GITHUB_RUN_NUMBER}"
+          mkdir -p out
+          cp android/app/build/outputs/bundle/release/app-release.aab out/Trecord-unsigned.aab || true
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/Trecord-unsigned.apk || true
+          ls -la out
+          gh release create "$TAG" out/* \
+            --title "Android build $GITHUB_RUN_NUMBER" \
+            --notes "Unsigned Capacitor build of Trecord (pl.trecord.app). Sign locally before uploading to Google Play." \
+            --prerelease \
+            --target android-app

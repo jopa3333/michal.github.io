@@ -1,0 +1,11 @@
+{
+  "appId": "pl.trecord.app",
+  "appName": "Trecord",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

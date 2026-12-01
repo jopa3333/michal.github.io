@@ -19,6 +19,9 @@
     "vite": "latest"
   },
   "devDependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
     "@playwright/test": "^1.65.0",
     "vitest": "^5.1.0"
   }
