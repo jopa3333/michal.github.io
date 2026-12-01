@@ -1167,6 +1167,9 @@ export default function App() {
             onAutoRest={enabled => toggleSetting('autoStartRest', enabled, t('settings.autoRest'))}
             activeTheme={settings.theme || 'ocean'}
             onTheme={changeTheme}
+            drive={settings.googleDrive || null}
+            driveBusy={driveBusy}
+            onDriveLogin={driveLogin}
           />
         )}
       </main>

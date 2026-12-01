@@ -11,13 +11,14 @@ export function tutorialSteps(t) {
   return [
     { title: t('tutorial.welcomeTitle'), text: t('tutorial.welcomeText') },
     { tab: 'start', target: '#nav-start', title: t('tutorial.startTitle'), text: t('tutorial.startText') },
-    { tab: 'start', target: '#startContactCard', title: t('tutorial.contactTitle'), text: t('tutorial.contactText') },
     { tab: 'workout', target: '#nav-workout', title: t('tutorial.workoutTitle'), text: t('tutorial.workoutText') },
     { tab: 'plan', target: '#nav-plan', title: t('tutorial.planTitle'), text: t('tutorial.planText') },
     { tab: 'plan', target: '#planAddExerciseBtn', title: t('tutorial.planAddTitle'), text: t('tutorial.planAddText') },
     { tab: 'plan', target: '#planSavedPlansBtn', title: t('tutorial.plansTitle'), text: t('tutorial.plansText') },
     { tab: 'history', target: '#nav-history', title: t('tutorial.historyTitle'), text: t('tutorial.historyText') },
     { tab: 'settings', target: '#settings-collapse-backup', title: t('tutorial.backupTitle'), text: t('tutorial.backupText') },
+    { tab: 'settings', target: '#settings-collapse-data', title: t('tutorial.driveTitle'), text: t('tutorial.driveText') },
+    { tab: 'start', target: '#startContactCard', title: t('tutorial.contactTitle'), text: t('tutorial.contactText') },
     { title: t('tutorial.endTitle'), text: t('tutorial.endText') },
   ];
 }
@@ -29,6 +30,14 @@ function measure(selector) {
   if (!selector) return null;
   const el = document.querySelector(selector);
   if (!el) return null;
+  // The target can sit below the fold — scroll it into view first,
+  // otherwise the spotlight would be drawn outside the visible area.
+  // Some older browsers reject options — fall back to a plain scroll.
+  try {
+    el.scrollIntoView({ block: 'center' });
+  } catch {
+    el.scrollIntoView();
+  }
   const r = el.getBoundingClientRect();
   if (r.width === 0 && r.height === 0) return null;
   return { top: r.top, left: r.left, width: r.width, height: r.height };
@@ -48,22 +57,35 @@ export function Tutorial({ steps, onGoTab, onDone, onSkip }) {
 
   useEffect(() => {
     let cancelled = false;
+    let attempts = 0;
+    let retryTimer = null;
     const update = () => {
       if (cancelled) return;
       setRect(measure(step.target));
     };
-    const frame = requestAnimationFrame(() => {
-      update();
-      // Tab content can render one frame later; re-measure as a safety net.
-      setTimeout(() => {
-        if (!cancelled && step.target && !measure(step.target)) update();
-      }, 120);
-    });
+    // Phone renders can take longer than one frame after a tab switch,
+    // so keep polling briefly until the target element appears.
+    const tryMeasure = () => {
+      if (cancelled) return;
+      const found = measure(step.target);
+      if (found || !step.target) {
+        setRect(found);
+        return;
+      }
+      attempts += 1;
+      if (attempts <= 20) {
+        retryTimer = setTimeout(tryMeasure, 100);
+      } else {
+        setRect(null);
+      }
+    };
+    const frame = requestAnimationFrame(tryMeasure);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
+      if (retryTimer) clearTimeout(retryTimer);
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
     };
@@ -105,16 +127,18 @@ export function Tutorial({ steps, onGoTab, onDone, onSkip }) {
             {t('tutorial.counter', { current: index + 1, total: steps.length })}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-outline btn-mini" onClick={onSkip}>
-              {t('tutorial.skip')}
-            </button>
-            {index > 0 && (
+            {!last && (
+              <button type="button" className="btn btn-outline btn-mini" onClick={onSkip}>
+                {t('tutorial.skip')}
+              </button>
+            )}
+            {index > 0 && !last && (
               <button type="button" className="btn btn-outline btn-mini" onClick={() => setIndex(current => current - 1)}>
                 {t('tutorial.back')}
               </button>
             )}
             {last ? (
-              <button type="button" className="btn btn-gold btn-mini" onClick={onDone}>
+              <button type="button" className="btn btn-gold btn-mini" style={{ flex: 1 }} onClick={onDone}>
                 {t('tutorial.finishBtn')}
               </button>
             ) : index === 0 ? (

@@ -20,7 +20,7 @@ function Collapse({ id, title, open, onToggle, children }) {
   );
 }
 
-export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, onExportCsv, onExportXlsx, onImport, onClear, onUnit, onAutoRest, onShowTutorial, activeTheme, onTheme }) {
+export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, onExportCsv, onExportXlsx, onImport, onClear, onUnit, onAutoRest, onShowTutorial, activeTheme, onTheme, drive, driveBusy, onDriveLogin }) {
   const { t, lang, setLang } = useT();
   const fileInput = useRef(null);
   const [openSection, setOpenSection] = useState('locale');
@@ -121,7 +121,25 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
           </Collapse>
 
           <Collapse id="settings-collapse-data" title={t('settings.dataSection')} open={openSection === 'data'} onToggle={() => toggle('data')}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '12px 0' }}>
+            <div id="driveSection" style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '12px 0' }}>
+              {drive && drive.email ? (
+                <>
+                  <div className="dashboard-card-title">🔐 {drive.email}</div>
+                  <p className="dashboard-card-text" style={{ marginBottom: 0 }}>
+                    {t('settings.driveOptionsOnStart')}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="dashboard-card-title">🔐 {t('start.googleTitle')}</div>
+                  <p className="dashboard-card-text" style={{ marginBottom: 0 }}>{t('settings.driveSignInHint')}</p>
+                  <button type="button" className="btn btn-primary" disabled={driveBusy === 'login'} onClick={onDriveLogin}>
+                    {driveBusy === 'login' ? t('settings.driveBusy') : t('start.googleSignIn')}
+                  </button>
+                </>
+              )}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
               <button type="button" className="btn btn-danger" onClick={onClear}>{t('settings.clear')}</button>
               <button type="button" id="showTutorialBtn" className="btn btn-outline" style={{ borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)' }} onClick={onShowTutorial}>
                 {t('settings.showTutorial')}
