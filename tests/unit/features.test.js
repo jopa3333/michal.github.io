@@ -185,14 +185,14 @@ describe('history per plan', () => {
     expect(sessionPlanId({}, {})).toBe('plan_default');
   });
 
-  it('groups plans: active first, then saved plans with history, then deleted bucket', () => {
+  it('groups plans: active first, then all other saved plans, then deleted bucket', () => {
     const groups = historyPlanGroups(history, savedPlans, settings);
     // plan_legacy and plan_gone no longer exist — both fall into the deleted bucket.
     expect(groups.map(g => g.id)).toEqual(['plan_1', 'plan_2', DELETED_PLAN_ID]);
     expect(groups.find(g => g.id === DELETED_PLAN_ID).deleted).toBe(true);
-    // Active plan stays visible even without any history.
+    // Every saved plan is selectable even when it has no history.
     const empty = historyPlanGroups([], savedPlans, settings);
-    expect(empty.map(g => g.id)).toEqual(['plan_1']);
+    expect(empty.map(g => g.id)).toEqual(['plan_1', 'plan_2']);
   });
 
   it('filters history by plan including the deleted bucket', () => {

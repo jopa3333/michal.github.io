@@ -368,10 +368,11 @@ export function historyPlanGroups(history, savedPlans, settings) {
   const present = new Set((history || []).map(s => sessionPlanId(s, settings)));
   const activeId = settings?.activePlanId || 'plan_default';
   const groups = [];
-  // Active plan first (even with no history yet), then other saved plans that have history.
+  // Active plan first, then every other saved plan — including ones without
+  // history yet, so the user can always pick any plan in the history filter.
   const ordered = plans.slice().sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
   for (const p of ordered) {
-    if (p.id === activeId || present.has(p.id)) groups.push({ id: p.id, name: p.name, deleted: false });
+    groups.push({ id: p.id, name: p.name, deleted: false });
   }
   if (!known.has(activeId)) groups.unshift({ id: activeId, name: settings?.activePlanName || activeId, deleted: false });
   if ([...present].some(id => !known.has(id))) groups.push({ id: DELETED_PLAN_ID, name: null, deleted: true });
