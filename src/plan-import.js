@@ -70,7 +70,11 @@ export function matchExerciseName(rawName) {
 // Domyślne tempo/przerwę/krok progresji bierzemy z bazy, gdy ćwiczenie pasuje.
 function withDbDefaults(exercise) {
   const entry = findDbEntry(exercise.name);
-  if (!entry) return exercise;
+  if (!entry) {
+    // Poza bazą: porządkujemy wielkość liter — trenerzy piszą raz DRUKACZAMI,
+    // raz małymi; w planie ma być jednolicie i czytelnie.
+    return { ...exercise, name: prettyCase(exercise.name) };
+  }
   return {
     ...exercise,
     name: entry.name,
@@ -80,11 +84,23 @@ function withDbDefaults(exercise) {
   };
 }
 
-// ---- Linia nagłówka dnia: "Trening A", "DZIEŃ 2", "Workout C:", "Training 1" ----
-const DAY_HEADER_RE = /^[\s>*#•▪-]*(?:trening|training|workout|dzie[ńn]|day|plan)\s*(?:nr\.?\s*)?([a-e1-9])\b.{0,20}$/i;
+// „LYDKI NA STOJACO" → „Łydki na stojąco"; „łydka" → „Łydka".
+export function prettyCase(name) {
+  const raw = String(name || '');
+  const match = /[a-ząćęłńóśźż]/i.exec(raw);
+  if (!match) return raw;
+  const index = match.index;
+  return raw.slice(0, index) + raw.charAt(index).toUpperCase() + raw.slice(index + 1).toLowerCase();
+}
+
+// ---- Linia nagłówka dnia: "Trening A", "DZIEŃ 2", "Workout C:", "Training 1", "FBW 1" ----
+const DAY_HEADER_RE = /^[\s>*#•▪-]*(?:trening|training|workout|dzie[ńn]|day|plan|fbw)\s*(?:nr\.?\s*)?([a-e1-9])\b.{0,20}$/i;
 
 function dayNameFromHeader(line, match) {
   const token = match[1].toUpperCase();
+  // "FBW 1/2/3" to nazwa trenera — zostawiamy ją w całości, "Trening/Dzień"
+  // mapujemy na ujednolicony format.
+  if (/^fbw/i.test(line.trim())) return `FBW ${token}`;
   const letter = /[A-E]/.test(token) ? token : DAY_LETTERS[parseInt(token, 10) - 1] || token;
   return `TRENING ${letter}`;
 }
@@ -97,11 +113,11 @@ export function isDayHeader(line) {
 }
 
 // ---- Nagłówek sekcji rozgrzewki (kolorowe plany często mają ją nad treningami) ----
-const WARMUP_HEADER_RE = /^[\s>*#•▪-]*(?:rozgrzewka|rozgrzewkę|warm\s?-?\s?up|warmup)\b[\s:–—-]*.{0,40}$/i;
+const WARMUP_HEADER_RE = /^[\s>*#•▪-]*(?:rozgrzewka|rozgrzewkę|rozgrzewkę|warm\s?-?\s?up|warmup)\b[\s:–—-]*.{0,80}$/i;
 
 export function isWarmupHeader(line) {
   const trimmed = line.trim();
-  if (!trimmed || trimmed.length > 45) return false;
+  if (!trimmed || trimmed.length > 90) return false;
   if (/\d\s*[x×]\s*\d/.test(trimmed)) return false;
   return WARMUP_HEADER_RE.test(trimmed);
 }
@@ -165,6 +181,63 @@ export function parseExerciseLine(rawLine) {
     timed = Boolean(xr[3] || xr[5]);
   }
 
+  // Kolumny rozdzielone samymi spacjami (PDF, screenshoot Excela):
+  // "pompki na poręczy      3        6-10", "Centrum 3 max", "ławkę3 8 12".
+  // Seria i powtórzenia stoją na końcu linii jako osobne „kolumny".
+  if (!xr) {
+    const tail = /(?:[\s\u00a0]|(?<=\p{L}))(\d{1,2})[\s\u00a0]+(max|\d{1,3})(?:\s*[-–—]\s*(\d{1,3}|max))?[\s\u00a0]*$/iu.exec(line);
+    if (tail) {
+      const parsedSets = parseInt(tail[1], 10);
+      if (parsedSets >= 1 && parsedSets <= 12) sets = parsedSets;
+      if (/^max$/i.test(tail[2])) {
+        repsMaxIsMax = true;
+        repsMin = DEFAULT_REPS_MIN;
+      } else {
+        const parsedMin = parseInt(tail[2], 10);
+        if (parsedMin >= 1 && parsedMin <= 30) {
+          repsMin = parsedMin;
+          if (tail[3] && /^max$/i.test(tail[3])) {
+            repsMax = parsedMin;
+            repsMaxIsMax = true;
+          } else {
+            const parsedMax = tail[3] ? parseInt(tail[3], 10) : parsedMin;
+            repsMax = parsedMax >= 1 && parsedMax <= 30 ? parsedMax : parsedMin;
+          }
+        }
+      }
+      line = line.slice(0, tail.index + (/^[\s\u00a0]/.test(tail[0]) ? 1 : 0)).trimEnd();
+    } else {
+      // Sam zakres powtórzeń na końcu bez serii (zawinięta linia PDF-a:
+      // "dodani    8-12") — przyda się do sklejenia z linią poprzednią.
+      const repsOnly = /(?:[\s\u00a0]|(?<=\p{L}))(\d{1,3})\s*[-–—]\s*(\d{1,3}|max)[\s\u00a0]*$/iu.exec(line);
+      if (repsOnly) {
+        const parsedMin = parseInt(repsOnly[1], 10);
+        if (parsedMin >= 1 && parsedMin <= 30) {
+          repsMin = parsedMin;
+          if (/^max$/i.test(repsOnly[2])) {
+            repsMax = parsedMin;
+            repsMaxIsMax = true;
+          } else {
+            const parsedMax = parseInt(repsOnly[2], 10);
+            repsMax = parsedMax >= 1 && parsedMax <= 30 ? parsedMax : parsedMin;
+          }
+          line = line.slice(0, repsOnly.index + (/^[\s\u00a0]/.test(repsOnly[0]) ? 1 : 0)).trimEnd();
+        }
+      } else {
+        // Samotna liczba na końcu ("przenoszenia hantla za 4") — to serie,
+        // powtórzenia przyjadą zawiniętą linią kolejną.
+        const setsOnly = /(?:[\s\u00a0]|(?<=\p{L}))(\d{1,2})[\s\u00a0]*$/u.exec(line);
+        if (setsOnly) {
+          const parsedSets = parseInt(setsOnly[1], 10);
+          if (parsedSets >= 1 && parsedSets <= 12) {
+            sets = parsedSets;
+            line = line.slice(0, setsOnly.index + (/^[\s\u00a0]/.test(setsOnly[0]) ? 1 : 0)).trimEnd();
+          }
+        }
+      }
+    }
+  }
+
   // Przerwa: "przerwa 120 s", "rest 2 min", "90s", "pauza 120 sekund"
   const restMatch = consume(/(?:przerwa|pauza|rest)[^\d]{0,8}(\d{1,3})\s*(sek(?:und)?|s\b|min)?/i)
     || consume(/(\d{1,3})\s*min\b/i)
@@ -202,7 +275,8 @@ export function parseExerciseLine(rawLine) {
 
   // Fragment z OCR (np. urwany koniec nazwy) — bez żadnych liczb, bez
   // trafienia w bazę i z krótką nazwą to prawie zawsze śmieci, nie ćwiczenie.
-  const hasNumbers = Boolean(xr || restMatch || tempoMatch);
+  // Liczby też pochodzą z kolumn (seria/powtórzenia bez „x") — tail wyżej.
+  const hasNumbers = Boolean(xr || restMatch || tempoMatch || sets || repsMin || repsMaxIsMax);
   if (!hasNumbers && !findDbEntry(name) && (words.length < 3 || letterCount < 12)) return null;
 
   // Rozgrzewka wpleciona w dzień treningowy ("Na stojąco rozgrzewka szyji…")
@@ -224,6 +298,10 @@ export function parseExerciseLine(rawLine) {
     rest: rest || DEFAULT_REST,
     tempo: tempo || null,
     timed,
+    // Czy serie/powtórzenia były naprawdę w linii (a nie domyślne) — używane
+    // przy sklejaniu linii zawiniętych z PDF-a.
+    setsFound: Boolean(sets),
+    repsFound: Boolean(repsMin) || repsMaxIsMax,
   });
 }
 
@@ -270,9 +348,21 @@ function parseTextLines(text, skipWarmup, warnings) {
   let lastNumber = null;
   let skippingWarmup = false;
   let sawDayHeader = false;
+  // Ćwiczenie z seriami, ale bez powtórzeń — w PDF-ach długa nazwa zawija
+  // się do drugiej linii ("wyciskanie sztangi kąt 3" / "dodani  8-12").
+  let pending = null;
+
+  const pushPending = () => {
+    if (!pending) return;
+    if (!current) current = nextDay(days);
+    current.exercises.push(pending);
+    pending = null;
+  };
+
   for (const rawLine of String(text || '').split(/\r?\n/)) {
     const line = rawLine.trim();
     if (isDayHeader(line)) {
+      pushPending();
       sawDayHeader = true;
       skippingWarmup = false;
       current = nextDay(days, dayNameFromHeader(line, DAY_HEADER_RE.exec(line)));
@@ -280,6 +370,7 @@ function parseTextLines(text, skipWarmup, warnings) {
       continue;
     }
     if (skipWarmup && (isWarmupHeader(line) || isSkipSectionHeader(line))) {
+      pushPending();
       skippingWarmup = true;
       current = null;
       lastNumber = null;
@@ -289,6 +380,7 @@ function parseTextLines(text, skipWarmup, warnings) {
     // Pusty wiersz kończy bieżący dzień: trenerzy rozdzielają treningi enterem,
     // bez nagłówków "Trening A/B/C".
     if (!line) {
+      pushPending();
       current = null;
       lastNumber = null;
       continue;
@@ -298,6 +390,28 @@ function parseTextLines(text, skipWarmup, warnings) {
     // Numerację dnia liczymy tylko z linii, które faktycznie dały ćwiczenie —
     // śmieci z OCR nie mogą psuć wykrywania restartu.
     if (!exercise) continue;
+    // Sklejanie zawiniętej linii: poprzednia miała serie bez powtórzeń,
+    // ta ma same powtórzenia i krótki dopisek (max 2 słowa) bez serii.
+    if (pending) {
+      if (exercise.repsFound && !exercise.setsFound && exercise.name.split(' ').length <= 2) {
+        // Dopisek z zawiniętej linii wchodzimy małą literą (kontynuacja nazwy).
+        const continuation = exercise.name.charAt(0).toLowerCase() + exercise.name.slice(1);
+        pending = {
+          ...exercise,
+          name: `${pending.name} ${continuation}`,
+          sets: pending.sets,
+          setsFound: true,
+          rest: exercise.rest !== DEFAULT_REST ? exercise.rest : pending.rest,
+        };
+        pushPending();
+        continue;
+      }
+      pushPending();
+    }
+    if (exercise.setsFound && !exercise.repsFound) {
+      pending = exercise;
+      continue;
+    }
     if (number !== null && lastNumber !== null && number < lastNumber && current && current.exercises.length > 0) {
       current = nextDay(days);
       lastNumber = number;
@@ -307,6 +421,7 @@ function parseTextLines(text, skipWarmup, warnings) {
     if (!current) current = nextDay(days);
     current.exercises.push(exercise);
   }
+  pushPending();
   return { days: days.filter(day => day.exercises.length > 0), sawDayHeader };
 }
 
@@ -352,12 +467,25 @@ export function parseCsv(text) {
 
 const COLUMN_PATTERNS = [
   ['name', /^(.*(ćwiczen|nazwa|exercise|name).*)$/i],
+  ['day', /^(?:dzie[nń]|dzień|day|trening|training|workout|fbw)$/i],
   ['sets', /(seri|sets)/i],
   ['reps', /(powt|reps|repet)/i],
   ['rest', /(przerw|rest|pauz)/i],
   ['tempo', /tempo/i],
   ['seconds', /(sek|second)/i],
 ];
+
+// Excel potrafi zamienić wpisane „6-8" w datę (8 czerwca) i trzymać ją jako
+// liczbę dni od 1900 r. (np. 46181). Odtwarzamy z niej zakres powtórzeń.
+function decodeSerialRange(raw) {
+  const value = Number(String(raw || '').replace(',', '.'));
+  if (!Number.isFinite(value) || value < 30000 || value > 60000) return null;
+  const date = new Date((Math.round(value) - 25569) * 86400000);
+  const month = date.getUTCMonth() + 1;
+  const day = date.getUTCDate();
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { min: Math.min(month, day), max: Math.max(month, day) };
+}
 
 // ---- Tabela (CSV / XLSX) → plan ----
 export function tableToPlan(rows) {
@@ -382,10 +510,41 @@ export function tableToPlan(rows) {
   const days = [];
   let current = null;
   let lastNumber = null;
+  let skippingWarmup = false;
+  const hasDayColumn = columns.day !== undefined;
   for (const row of rows.slice(headerIndex + 1)) {
     const cells = row.map(cell => String(cell || '').trim());
-    // Pusty wiersz w tabeli = koniec dnia treningu (trenerzy rozdzielają tak treningi).
-    if (cells.every(cell => cell === '')) {
+    const everyEmpty = cells.every(cell => cell === '');
+    if (hasDayColumn) {
+      // Arkusz z kolumną „DZIEŃ": dzień trwa do następnego nagłówka w tej
+      // kolumnie (komórki scalone zostawiają puste wartości w wierszach).
+      const dayCell = cells[columns.day] || '';
+      if (dayCell) {
+        if (isWarmupHeader(dayCell) || isSkipSectionHeader(dayCell)) {
+          // Sekcja rozgrzewki/instrukcji — pomijamy aż do następnego dnia.
+          skippingWarmup = true;
+          current = null;
+          lastNumber = null;
+          continue;
+        }
+        if (/^(?:fbw|trening|training|workout|dzie[nń]|day)\b/i.test(dayCell)) {
+          const headerMatch = DAY_HEADER_RE.exec(dayCell);
+          current = nextDay(days, headerMatch ? dayNameFromHeader(dayCell, headerMatch) : dayCell);
+          skippingWarmup = false;
+          lastNumber = null;
+          // Nie skaczemy do następnego wiersza: trenerzy potrafią w tym samym
+          // wierszu zacząć pierwsze ćwiczenie dnia (nazwa w kolumnie nazwy).
+        } else {
+          // Inna treść („SUPER SERIA…", „DODATKOWE INFORMACJE") to notatka —
+          // ćwiczenie z tego wiersza bierzemy normalnie z kolumny nazwy.
+        }
+      }
+      if (skippingWarmup) continue;
+      // Przy kolumnie dnia pusty wiersz nie zamyka dnia (scalanie komórek).
+      if (everyEmpty) continue;
+    } else if (everyEmpty) {
+      // Pusty wiersz bez kolumny dnia = koniec dnia treningu
+      // (trenerzy rozdzielają tak treningi).
       current = null;
       lastNumber = null;
       continue;
@@ -401,10 +560,17 @@ export function tableToPlan(rows) {
     const setsParsed = /\d{1,2}/.exec(setsCell);
     const setsNum = setsParsed && parseInt(setsParsed[0], 10) <= 12 ? parseInt(setsParsed[0], 10) : null;
     const repsRaw = columns.reps !== undefined ? cells[columns.reps] : '';
-    const repsRange = /(\d{1,3})\s*[-–—]\s*(\d{1,3})/.exec(repsRaw);
-    const repsFirst = /(\d{1,3})/.exec(repsRaw);
-    const repsIsMax = /\bmax\b/i.test(repsRaw);
-    const repsNum = repsRange ? parseInt(repsRange[1], 10) : (repsFirst ? parseInt(repsFirst[1], 10) : null);
+    // „6-8" wpisane do Excela jako data (numer seryjny) → zakres powtórzeń.
+    const repsSerial = decodeSerialRange(repsRaw);
+    const repsRange = repsSerial
+      ? null
+      : /(\d{1,3})\s*[-–—]\s*(\d{1,3})/.exec(repsRaw);
+    const repsFirst = repsSerial ? null : /(\d{1,3})/.exec(repsRaw);
+    const repsIsMax = !repsSerial && /\bmax\b/i.test(repsRaw);
+    const repsNum = repsSerial
+      ? repsSerial.min
+      : (repsRange ? parseInt(repsRange[1], 10) : (repsFirst ? parseInt(repsFirst[1], 10) : null));
+    const repsTop = repsSerial ? repsSerial.max : (repsRange ? parseInt(repsRange[2], 10) : null);
     if (setsNum === null && repsNum === null && !repsIsMax) continue;
 
     const number = leadingNumber(rawName);
@@ -425,7 +591,7 @@ export function tableToPlan(rows) {
       name: nameCell,
       sets: setsNum || DEFAULT_SETS,
       repsMin: repsNum || DEFAULT_REPS_MIN,
-      repsMax: repsIsMax ? 'MAX' : (repsRange ? parseInt(repsRange[2], 10) : (repsNum || DEFAULT_REPS_MAX)),
+      repsMax: repsIsMax ? 'MAX' : (repsTop || (repsRange ? parseInt(repsRange[2], 10) : null) || repsNum || DEFAULT_REPS_MAX),
       rest: restValue ? parseInt(restValue[1], 10) * (restIsMin ? 60 : 1) : DEFAULT_REST,
       tempo: tempoMatch ? tempoMatch[1] : null,
       timed: (columns.seconds !== undefined && cells[columns.seconds] !== '') || /\bs\b|sek/i.test(repsRaw),
@@ -532,7 +698,10 @@ function columnIndex(ref) {
 export function parseSheetRows(sheetXml, sharedStrings) {
   const rows = [];
   let rowIndex = 0;
-  for (const rowMatch of sheetXml.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g)) {
+  // Wiersze i komórki samozamykające (<row .../>, <c r="A1"/>) muszą trafić
+  // w drugą alternatywę — inaczej pierwsza dopasuje też "/>" i połknie
+  // zawartość następnej komórki (nazwy ćwiczeń ginęły).
+  for (const rowMatch of sheetXml.matchAll(/<row\b([^>]*[^/>])>([\s\S]*?)<\/row>|<row\b([^>]*)\/>/g)) {
     const attrs = rowMatch[1] || rowMatch[3] || '';
     const content = rowMatch[2] || '';
     const rMatch = /\br="(\d+)"/.exec(attrs);
@@ -541,7 +710,7 @@ export function parseSheetRows(sheetXml, sharedStrings) {
     // bo tableToPlan traktuje pusty wiersz jako separator dnia treningowego.
     while (rows.length < index) rows.push([]);
     const cells = [];
-    for (const cellMatch of content.matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>|<c\b([^>]*)\/>/g)) {
+    for (const cellMatch of content.matchAll(/<c\b([^>]*[^/>])>([\s\S]*?)<\/c>|<c\b([^>]*)\/>/g)) {
       const cellAttrs = cellMatch[1] || cellMatch[3] || '';
       const cellContent = cellMatch[2] || '';
       const ref = /\br="([A-Z]+\d+)"/.exec(cellAttrs);
@@ -574,6 +743,18 @@ export async function readXlsx(bytes) {
 // ---- Wspólne wejście: plik → plan ----
 export async function importPlanFromFile(file) {
   const name = String(file.name || '').toLowerCase();
+  if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+    // PDF czytamy przez pdf.js (ładowany z CDN dopiero tutaj).
+    // Arkusze z nagłówkami kolumn wchodzą w trybie tabeli (jak Excel),
+    // pozostałe jako zwykły tekst.
+    const { extractPdfPlan } = await import('./pdf-import.js');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await extractPdfPlan(bytes);
+    // Brak tekstu = skan albo zdjęcie strony.
+    if (result.mode === 'none') throw new Error('pdf-no-text');
+    if (result.mode === 'table') return tableToPlan(result.rows);
+    return importPlanFromText(result.text);
+  }
   if (name.endsWith('.xlsx') || file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
     const rows = await readXlsx(new Uint8Array(await file.arrayBuffer()));
     return tableToPlan(rows);
