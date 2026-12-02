@@ -7,5 +7,17 @@
   },
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "GoogleAuth": {
+      "clientId": "219879683829-d1t3a48du6b9cpnrurbn0tbapeb0pqqp.apps.googleusercontent.com",
+      "scopes": [
+        "openid",
+        "email",
+        "profile",
+        "https://www.googleapis.com/auth/drive.file"
+      ],
+      "forceCodeForRefreshToken": false
+    }
   }
 }

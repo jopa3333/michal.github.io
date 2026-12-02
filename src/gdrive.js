@@ -49,13 +49,50 @@ export function hasFreshToken(clientId, now = Date.now()) {
 
 export function clearToken(clientId) {
   tokenCache.delete(clientId);
+  if (isNativeApp()) {
+    loadNativeAuth().then(GoogleAuth => GoogleAuth.signOut()).catch(() => {});
+  }
 }
 
 // Prosi o token; przy zgodzie danej wcześniej (prompt: '') Google
 // zwykle oddaje token bez żadnego okna (ciche odświeżenie).
+// W apce natywnej (Capacitor) logowanie webowe nie wraca z karty
+// przeglądarki do WebView — token bierzemy przez wtyczkę, która otwiera
+// systemowy wybór konta Google.
+import { Capacitor } from '@capacitor/core';
+
+const isNativeApp = () => Capacitor.isNativePlatform();
+
+async function loadNativeAuth() {
+  const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
+  await GoogleAuth.initialize();
+  return GoogleAuth;
+}
+
+async function requestNativeToken(clientId) {
+  const GoogleAuth = await loadNativeAuth();
+  let auth = null;
+  try {
+    // Ciche odświeżenie, gdy konto już zostało wybrane wcześniej.
+    const refreshed = await GoogleAuth.refresh();
+    if (refreshed && refreshed.accessToken) auth = refreshed;
+  } catch {
+    // Niezalogowany — poniżej normalne okno wyboru konta.
+  }
+  if (!auth) {
+    const user = await GoogleAuth.signIn();
+    auth = user && user.authentication;
+  }
+  if (!auth || !auth.accessToken) throw new Error('token_error');
+  // Natywna wtyczka nie podaje czasu życia tokena — zakładamy ostrożnie 50 min.
+  tokenCache.set(clientId, { token: auth.accessToken, expiresAt: Date.now() + 50 * 60 * 1000 });
+  return auth.accessToken;
+}
+
 export async function requestToken({ clientId, prompt = '' } = {}) {
   if (!clientId) throw new Error('Brak Client ID');
   if (hasFreshToken(clientId)) return tokenCache.get(clientId).token;
+  if (isNativeApp()) return requestNativeToken(clientId);
   await loadGis();
   return new Promise((resolve, reject) => {
     const client = window.google.accounts.oauth2.initTokenClient({

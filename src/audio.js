@@ -1,5 +1,6 @@
 import restVoice from './assets/komunikat-przerwa.mp3?inline';
 import { getLang, tFor } from './i18n/core.js';
+import { Capacitor } from '@capacitor/core';
 
 // Sound, speech, vibration and system notifications, ported from the legacy script.
 // Every function that makes noise takes the settings object so the sound/vibration toggles apply.
@@ -169,8 +170,36 @@ export function testAudioAndSpeech(settings) {
   setTimeout(() => speakVoiceNotification(settings, tFor(getLang())('audio.restOver')), 420);
 }
 
+// W apce natywnej (Capacitor) WebView Androida nie ma webowego Notification API —
+// powiadomienia idą przez wtyczkę lokalnych powiadomień systemowych.
+const NATIVE_NOTIFICATION_CHANNEL = 'timer';
+const isNativeApp = () => Capacitor.isNativePlatform();
+
+function loadLocalNotifications() {
+  return import('@capacitor/local-notifications').then(({ LocalNotifications }) => LocalNotifications);
+}
+
 export function requestNotificationPermissionIfNeeded() {
   try {
+    if (isNativeApp()) {
+      loadLocalNotifications()
+        .then(async LocalNotifications => {
+          try {
+            await LocalNotifications.createChannel({
+              id: NATIVE_NOTIFICATION_CHANNEL,
+              name: 'Timer treningowy',
+              importance: 5,
+              vibration: true,
+            });
+          } catch {
+            // Kanał już istnieje albo apka nie wymaga kanałów.
+          }
+          const state = await LocalNotifications.checkPermissions();
+          if (state.display !== 'granted') await LocalNotifications.requestPermissions();
+        })
+        .catch(() => {});
+      return;
+    }
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
   } catch {
     // ignore
@@ -179,6 +208,16 @@ export function requestNotificationPermissionIfNeeded() {
 
 export function sendSystemNotification(title, body) {
   try {
+    if (isNativeApp()) {
+      loadLocalNotifications()
+        .then(LocalNotifications => LocalNotifications.schedule({
+          // Powiadomienie bez harmonogramu pokazuje się natychmiast;
+          // stałe id podmienia poprzednie (brak stosu powiadomień timera).
+          notifications: [{ id: 1, title, body, channelId: NATIVE_NOTIFICATION_CHANNEL }],
+        }))
+        .catch(() => {});
+      return;
+    }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     // System banners deliberately ignore the in-app audio mute setting. On phones,
     // showNotification() is the persistent notification API; it also works before
