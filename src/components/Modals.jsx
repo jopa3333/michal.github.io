@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EXERCISE_CATEGORIES, EXERCISE_DATABASE, PLAN_TEMPLATES } from '../data.js';
 import { sendContact } from '../contact.js';
 import { importPlanFromFile, importPlanFromText } from '../plan-import.js';
@@ -339,7 +339,25 @@ export function SavedPlansModal({ plans, activeId, onLoad, onRename, onDuplicate
   );
 }
 
-// Import planu z pliku (xlsx/csv/txt) albo wklejonego tekstu (np. skopiowanego z PDF).
+// Import planu z pliku (pdf/xlsx/csv/txt) albo wklejonego tekstu.
+// Po sparsowaniu pokazuje podgląd, który można poprawić przed zapisem.
+function repsTextOf(ex) {
+  if (ex.repsMax === 'MAX') return `${ex.repsMin}-max`;
+  return ex.repsMax !== ex.repsMin ? `${ex.repsMin}-${ex.repsMax}` : `${ex.repsMin}`;
+}
+
+function parseRepsText(raw, fallback) {
+  const text = String(raw || '').trim().toLowerCase();
+  let match = /^(\d{1,3})\s*[-–—]\s*max$/.exec(text);
+  if (match) return { repsMin: parseInt(match[1], 10), repsMax: 'MAX' };
+  if (/^max$/.test(text)) return { repsMin: 8, repsMax: 'MAX' };
+  match = /^(\d{1,3})\s*[-–—]\s*(\d{1,3})$/.exec(text);
+  if (match) return { repsMin: parseInt(match[1], 10), repsMax: parseInt(match[2], 10) };
+  match = /^(\d{1,3})$/.exec(text);
+  if (match) { const value = parseInt(match[1], 10); return { repsMin: value, repsMax: value }; }
+  return fallback;
+}
+
 export function ImportPlanModal({ onImport, onClose }) {
   const { t } = useT();
   const [pasted, setPasted] = useState('');
@@ -347,19 +365,37 @@ export function ImportPlanModal({ onImport, onClose }) {
   const [fileName, setFileName] = useState('');
   const [fileError, setFileError] = useState(null);
   const [useFile, setUseFile] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
+  // Robocza kopia podglądu do ręcznych poprawek.
+  const [draft, setDraft] = useState(null);
 
   const parsed = useFile && filePlan
     ? filePlan
     : (pasted.trim() ? importPlanFromText(pasted) : null);
-  const totalExercises = parsed
-    ? parsed.days.reduce((sum, day) => sum + day.exercises.length, 0)
+  const sourceKey = `${useFile ? fileName : 'paste'}|${useFile ? 'file' : pasted}`;
+
+  useEffect(() => {
+    setDraft(parsed
+      ? {
+        days: parsed.days.map(day => ({
+          name: day.name,
+          exercises: day.exercises.map(ex => ({ ...ex, repsText: repsTextOf(ex) })),
+        })),
+      }
+      : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceKey]);
+
+  const totalExercises = draft
+    ? draft.days.reduce((sum, day) => sum + day.exercises.length, 0)
     : 0;
 
   const handleFile = async event => {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
     setFileError(null);
+    setBusy(true);
     try {
       const plan = await importPlanFromFile(file);
       setFilePlan(plan);
@@ -371,9 +407,63 @@ export function ImportPlanModal({ onImport, onClose }) {
       setUseFile(false);
       setFileError(error.message === 'xlsx-inflate-unsupported'
         ? t('modals.importOldBrowser')
-        : t('modals.importBadFile'));
+        : error.message === 'pdf-no-text'
+          ? t('modals.importPdfScan')
+          : error.message === 'pdf-offline' || error.message === 'pdf-load-failed'
+            ? t('modals.importPdfOffline')
+            : t('modals.importBadFile'));
+    } finally {
+      setBusy(false);
+      event.target.value = '';
     }
   };
+
+  const updateExercise = (dayIndex, exIndex, patch) => {
+    setDraft(current => {
+      if (!current) return current;
+      const days = current.days.map((day, di) => di !== dayIndex ? day : {
+        ...day,
+        exercises: day.exercises.map((ex, ei) => ei !== exIndex ? ex : { ...ex, ...patch }),
+      });
+      return { days };
+    });
+  };
+
+  const removeExercise = (dayIndex, exIndex) => {
+    setDraft(current => {
+      if (!current) return current;
+      const days = current.days.map((day, di) => di !== dayIndex ? day : {
+        ...day,
+        exercises: day.exercises.filter((ex, ei) => ei !== exIndex),
+      }).filter(day => day.exercises.length > 0);
+      return { days };
+    });
+  };
+
+  const updateDayName = (dayIndex, dayName) => {
+    setDraft(current => {
+      if (!current) return current;
+      return { days: current.days.map((day, di) => di !== dayIndex ? day : { ...day, name: dayName }) };
+    });
+  };
+
+  const buildFinalPlan = () => ({
+    days: (draft?.days || []).map(day => ({
+      name: day.name.trim() || day.name,
+      exercises: day.exercises.map(ex => {
+        const reps = parseRepsText(ex.repsText, { repsMin: ex.repsMin, repsMax: ex.repsMax });
+        return {
+          name: ex.name.trim() || ex.name,
+          sets: Math.min(12, Math.max(1, parseInt(ex.sets, 10) || 3)),
+          repsMin: reps.repsMin,
+          repsMax: reps.repsMax,
+          rest: ex.rest,
+          tempo: ex.tempo || null,
+          timed: ex.timed,
+        };
+      }),
+    })),
+  });
 
   return (
     <div className="modal-overlay" style={overlayStyle}>
@@ -388,10 +478,11 @@ export function ImportPlanModal({ onImport, onClose }) {
         <input
           type="file"
           className="import-file-input"
-          accept=".xlsx,.csv,.tsv,.txt"
+          accept=".pdf,.xlsx,.csv,.tsv,.txt"
           onChange={handleFile}
         />
-        {fileName && !fileError && (
+        {busy && <p className="import-file-name">{t('modals.importReading')}</p>}
+        {fileName && !fileError && !busy && (
           <p className="import-file-name">{fileName} — {t('modals.importFileLoaded')}</p>
         )}
         {fileError && <p className="import-error">{fileError}</p>}
@@ -406,23 +497,57 @@ export function ImportPlanModal({ onImport, onClose }) {
         />
         <p className="import-hint">{t('modals.importHint')}</p>
 
-        {parsed && totalExercises > 0 && (
+        {draft && totalExercises > 0 && (
           <div className="import-preview">
-            <div className="contact-field-label">{t('modals.importPreviewTitle')} — {parsed.days.length} × {t('common.dayShort')} · {totalExercises} × {t('common.exercisesShort')}</div>
-            {parsed.days.map(day => (
-              <div key={day.name} className="import-day">
-                <div className="import-day-name">{day.name} ({day.exercises.length} × {t('common.exercisesShort')})</div>
-                {day.exercises.map((ex, index) => (
-                  <div key={index} className="import-ex-row">
-                    <span>{index + 1}. {ex.name}</span>
-                    <span className="import-ex-meta">{ex.sets} × {ex.repsMin}{ex.repsMax === 'MAX' ? '+' : (ex.repsMax !== ex.repsMin ? `–${ex.repsMax}` : '')}{ex.timed ? ' s' : ''} · {ex.rest} s</span>
+            <div className="contact-field-label">{t('modals.importPreviewTitle')} — {draft.days.length} × {t('common.dayShort')} · {totalExercises} × {t('common.exercisesShort')}</div>
+            <p className="import-hint">{t('modals.importEditHint')}</p>
+            {draft.days.map((day, dayIndex) => (
+              <div key={dayIndex} className="import-day">
+                <input
+                  type="text"
+                  className="contact-input import-day-name-input"
+                  value={day.name}
+                  onChange={event => updateDayName(dayIndex, event.target.value)}
+                />
+                {day.exercises.map((ex, exIndex) => (
+                  <div key={exIndex} className="import-ex-row import-ex-edit-row">
+                    <span className="import-ex-number">{exIndex + 1}.</span>
+                    <input
+                      type="text"
+                      className="contact-input import-ex-name-input"
+                      value={ex.name}
+                      onChange={event => updateExercise(dayIndex, exIndex, { name: event.target.value })}
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      max="12"
+                      className="contact-input import-ex-sets-input"
+                      value={ex.sets}
+                      title={t('modals.importSetsTitle')}
+                      onChange={event => updateExercise(dayIndex, exIndex, { sets: parseInt(event.target.value, 10) })}
+                    />
+                    <input
+                      type="text"
+                      className="contact-input import-ex-reps-input"
+                      value={ex.repsText}
+                      placeholder="8-12"
+                      title={t('modals.importRepsTitle')}
+                      onChange={event => updateExercise(dayIndex, exIndex, { repsText: event.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-mini import-ex-delete"
+                      title={t('modals.importDeleteExercise')}
+                      onClick={() => removeExercise(dayIndex, exIndex)}
+                    >✕</button>
                   </div>
                 ))}
               </div>
             ))}
           </div>
         )}
-        {parsed && totalExercises === 0 && <p className="import-error">{t('modals.importEmpty')}</p>}
+        {draft && totalExercises === 0 && <p className="import-error">{t('modals.importEmpty')}</p>}
 
         <div className="contact-field-label">{t('modals.importNameLabel')}</div>
         <input
@@ -439,7 +564,7 @@ export function ImportPlanModal({ onImport, onClose }) {
             type="button"
             className="btn btn-gold"
             disabled={totalExercises === 0}
-            onClick={() => onImport(parsed, name.trim() || fileName || t('modals.importNameDefault'))}
+            onClick={() => onImport(buildFinalPlan(), name.trim() || fileName || t('modals.importNameDefault'))}
           >
             {t('modals.importButton')}
           </button>

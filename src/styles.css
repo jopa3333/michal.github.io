@@ -2432,6 +2432,52 @@
       white-space: nowrap;
     }
 
+    /* Edytowalne wiersze podglądu importu (nazwa, serie, powtórzenia). */
+    .import-day-name-input {
+      font-weight: 800;
+      color: var(--accent-gold);
+      margin-bottom: 6px;
+      padding: 4px 8px;
+    }
+
+    .import-ex-edit-row {
+      align-items: center;
+      gap: 6px;
+    }
+
+    .import-ex-edit-row .import-ex-number {
+      color: var(--text-muted);
+      min-width: 20px;
+    }
+
+    .import-ex-edit-row .import-ex-name-input {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 8px;
+      font-size: 0.8rem;
+    }
+
+    .import-ex-edit-row .import-ex-sets-input {
+      width: 52px;
+      padding: 4px 6px;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .import-ex-edit-row .import-ex-reps-input {
+      width: 74px;
+      padding: 4px 6px;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    .import-ex-edit-row .import-ex-delete {
+      flex-shrink: 0;
+      color: var(--danger-red);
+      border-color: transparent;
+      padding: 2px 6px;
+    }
+
     /* ==========================================================================
        12. POWIADOMIENIA (TOAST)
        ========================================================================== */
