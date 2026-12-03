@@ -50,7 +50,7 @@ export function hasFreshToken(clientId, now = Date.now()) {
 export function clearToken(clientId) {
   tokenCache.delete(clientId);
   if (isNativeApp()) {
-    loadNativeAuth().then(GoogleAuth => GoogleAuth.signOut()).catch(() => {});
+    loadNativeAuth().then(({ plugin }) => plugin.signOut()).catch(() => {});
   }
 }
 
@@ -76,15 +76,28 @@ function withStepTimeout(stepFactory, ms, label) {
   ]).finally(() => clearTimeout(timer));
 }
 
-async function loadNativeAuth() {
-  const { GoogleAuth } = await withStepTimeout(
-    () => import('@codetrix-studio/capacitor-google-auth'), 10000, 'import');
-  await withStepTimeout(() => GoogleAuth.initialize(), 10000, 'init');
-  return GoogleAuth;
+// UWAGA (bug „Chwila..." bez końca): obiekt wtyczki Capacitora odpowiada
+// funkcją na KAŻDĄ własność, także „then" — jest więc „thenable". Zwrócenie
+// go wprost z funkcji async sprawiało, że await zaadoptował go jak obietnicę,
+// wołał w tle GoogleAuth.then() i całe logowanie ginęło po cichu. Dlatego
+// wtyczka zawsze wraca opakowana w zwykły obiekt { plugin }.
+let nativeAuthCache = null;
+
+function loadNativeAuth() {
+  if (!nativeAuthCache) {
+    nativeAuthCache = (async () => {
+      const { GoogleAuth } = await withStepTimeout(
+        () => import('@codetrix-studio/capacitor-google-auth'), 10000, 'import');
+      await withStepTimeout(() => GoogleAuth.initialize(), 10000, 'init');
+      return { plugin: GoogleAuth };
+    })();
+    nativeAuthCache.catch(() => { nativeAuthCache = null; });
+  }
+  return nativeAuthCache;
 }
 
 async function requestNativeToken(clientId) {
-  const GoogleAuth = await loadNativeAuth();
+  const { plugin: GoogleAuth } = await loadNativeAuth();
   let auth = null;
   try {
     // Ciche odświeżenie, gdy konto już zostało wybrane wcześniej.
