@@ -4,6 +4,8 @@
 // Ocean = paleta domyślna (bez bloku w CSS, to stylistyka :root).
 // ============================================================
 
+import { Capacitor } from '@capacitor/core';
+
 export const THEMES = [
   { id: 'ocean', key: 'settings.theme.ocean', swatch: { bg: '#022c43', card: '#053f5e', accent: '#ffd700' } },
   { id: 'crimson', key: 'settings.theme.crimson', swatch: { bg: '#20070c', card: '#3a0e14', accent: '#ff5252' } },
@@ -41,4 +43,12 @@ export function applyTheme(id) {
   else root.setAttribute('data-theme', theme.id);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme.swatch.bg);
+  // W apce natywnej pasek statusu i nawigacji barwią się tym samym
+  // kolorem co tło motywu — lokalna wtyczka SystemBars (Android).
+  if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+    const bars = Capacitor.Plugins && Capacitor.Plugins.SystemBars;
+    if (bars && typeof bars.setColors === 'function') {
+      bars.setColors({ color: theme.swatch.bg }).catch(() => {});
+    }
+  }
 }

@@ -840,7 +840,9 @@ export default function App() {
       setDriveData({ email: info.email, name: info.name });
       notify(t('app.driveLoginOk', { email: info.email }), 'gold');
     } catch (error) {
-      notify(t('app.driveLoginError'), 'error');
+      // Szczegół (np. timeout_signin) mówi, na którym kroku logowanie padło.
+      const detail = String((error && (error.message || error.code)) || '').slice(0, 60);
+      notify(t('app.driveLoginError') + (detail ? ` (${detail})` : ''), 'error');
     } finally {
       setDriveBusy(null);
     }

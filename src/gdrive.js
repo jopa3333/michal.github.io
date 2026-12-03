@@ -63,9 +63,23 @@ import { Capacitor } from '@capacitor/core';
 
 const isNativeApp = () => Capacitor.isNativePlatform();
 
+// Każdy krok natywnego logowania ma deadline — gdyby wtyczka zawiesiła
+// obietnicę (nie otwiera okna i nigdy nie odpowiada), apka po chwili
+// pokaże komunikat z nazwą kroku zamiast wisieć w „Chwila..." bez końca.
+function withStepTimeout(stepFactory, ms, label) {
+  let timer = null;
+  return Promise.race([
+    stepFactory(),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`timeout_${label}`)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function loadNativeAuth() {
-  const { GoogleAuth } = await import('@codetrix-studio/capacitor-google-auth');
-  await GoogleAuth.initialize();
+  const { GoogleAuth } = await withStepTimeout(
+    () => import('@codetrix-studio/capacitor-google-auth'), 10000, 'import');
+  await withStepTimeout(() => GoogleAuth.initialize(), 10000, 'init');
   return GoogleAuth;
 }
 
@@ -74,13 +88,13 @@ async function requestNativeToken(clientId) {
   let auth = null;
   try {
     // Ciche odświeżenie, gdy konto już zostało wybrane wcześniej.
-    const refreshed = await GoogleAuth.refresh();
+    const refreshed = await withStepTimeout(() => GoogleAuth.refresh(), 10000, 'refresh');
     if (refreshed && refreshed.accessToken) auth = refreshed;
   } catch {
     // Niezalogowany — poniżej normalne okno wyboru konta.
   }
   if (!auth) {
-    const user = await GoogleAuth.signIn();
+    const user = await withStepTimeout(() => GoogleAuth.signIn(), 90000, 'signin');
     auth = user && user.authentication;
   }
   if (!auth || !auth.accessToken) throw new Error('token_error');
