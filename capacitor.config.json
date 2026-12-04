@@ -12,7 +12,6 @@
     "GoogleAuth": {
       "clientId": "219879683829-slj5j09ibar9f3seegt77okbo4hm9mdn.apps.googleusercontent.com",
       "scopes": [
-        "openid",
         "email",
         "profile",
         "https://www.googleapis.com/auth/drive.file"

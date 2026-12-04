@@ -45,6 +45,7 @@ export default {
     'settings.systemNotifs': 'Powiadomienia systemowe (banery)',
     'settings.systemNotifsOn': '✓ Włączone',
     'settings.systemNotifsBtn': 'Włącz',
+    'settings.systemNotifsSettings': '⚙️ Ustawienia banerów (system)',
     'settings.systemNotifsHint': 'Gdy Android już odmówił zgody, otworzę ustawienia powiadomień systemowych.',
   },
   en: {
@@ -93,6 +94,7 @@ export default {
     'settings.systemNotifs': 'System notifications (banners)',
     'settings.systemNotifsOn': '✓ Enabled',
     'settings.systemNotifsBtn': 'Enable',
+    'settings.systemNotifsSettings': '⚙️ Banner settings (system)',
     'settings.systemNotifsHint': 'If Android already denied the permission, I will open the system notification settings.',
   },
 };

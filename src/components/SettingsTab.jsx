@@ -24,7 +24,12 @@ function SystemNotifRow({ t }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span>{t('settings.systemNotifs')}</span>
         {state === 'granted'
-          ? <span style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>{t('settings.systemNotifsOn')}</span>
+          ? <span style={{ color: 'var(--accent-gold)', fontWeight: 700, display: 'inline-flex', gap: 10, alignItems: 'center' }}>
+              {t('settings.systemNotifsOn')}
+              <button type="button" className="btn btn-outline" style={{ fontSize: '0.75rem', padding: '4px 10px' }} onClick={() => audio.openSystemNotificationSettings()}>
+                {t('settings.systemNotifsSettings')}
+              </button>
+            </span>
           : <button type="button" className="btn btn-outline" style={{ borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)', fontSize: '0.8rem', padding: '6px 14px' }} onClick={enable}>
               {t('settings.systemNotifsBtn')}
             </button>}
