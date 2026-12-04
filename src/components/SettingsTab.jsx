@@ -1,6 +1,42 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n.jsx';
 import { THEMES } from '../themes.js';
+import * as audio from '../audio.js';
+
+// Wiersz zgody na powiadomienia systemowe: pokazuje stan, prosi o zgodę,
+// a gdy Android odmówił na stałe — otwiera ustawienia powiadomień w systemie.
+function SystemNotifRow({ t }) {
+  const [state, setState] = useState(null);
+  const refresh = () => { audio.checkNotificationPermission().then(setState).catch(() => {}); };
+  useEffect(refresh, []);
+  const enable = () => {
+    audio.requestNotificationPermissionIfNeeded();
+    // Dialog systemowy pojawia się nad apka; sprawdzamy stan po jego zamknięciu.
+    setTimeout(() => {
+      audio.checkNotificationPermission().then(current => {
+        setState(current);
+        if (current !== 'granted') audio.openSystemNotificationSettings();
+      }).catch(() => {});
+    }, 1200);
+  };
+  return (
+    <div className="settings-row" style={{ display: 'block' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span>{t('settings.systemNotifs')}</span>
+        {state === 'granted'
+          ? <span style={{ color: 'var(--accent-gold)', fontWeight: 700 }}>{t('settings.systemNotifsOn')}</span>
+          : <button type="button" className="btn btn-outline" style={{ borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)', fontSize: '0.8rem', padding: '6px 14px' }} onClick={enable}>
+              {t('settings.systemNotifsBtn')}
+            </button>}
+      </div>
+      {state === 'denied' && (
+        <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6, lineHeight: 1.3 }}>
+          ℹ️ <em>{t('settings.systemNotifsHint')}</em>
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Collapse({ id, title, open, onToggle, children }) {
   return (
@@ -61,6 +97,7 @@ export function SettingsTab({ settings, onSound, onVibrate, onTest, onExport, on
               <span>{t('settings.autoRest')}</span>
               <input type="checkbox" id="settingAutoRestToggle" style={{ width: 20, height: 20 }} checked={settings.autoStartRest === true} onChange={event => onAutoRest(event.target.checked)} />
             </div>
+            <SystemNotifRow t={t} />
             <button type="button" className="btn btn-outline" style={{ marginTop: 10, width: '100%', borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)', fontSize: '0.85rem' }} onClick={onTest}>
               {t('settings.test')}
             </button>

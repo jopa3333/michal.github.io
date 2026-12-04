@@ -42,6 +42,10 @@ export default {
     'settings.driveLastBackup': 'Ostatnia kopia na Drive: {date}',
     'settings.driveNoBackupYet': 'Na Drive nie ma jeszcze żadnej kopii.',
     'settings.driveBusy': '⏳ Chwila...',
+    'settings.systemNotifs': 'Powiadomienia systemowe (banery)',
+    'settings.systemNotifsOn': '✓ Włączone',
+    'settings.systemNotifsBtn': 'Włącz',
+    'settings.systemNotifsHint': 'Gdy Android już odmówił zgody, otworzę ustawienia powiadomień systemowych.',
   },
   en: {
     'settings.title': 'App Settings',
@@ -86,5 +90,9 @@ export default {
     'settings.driveLastBackup': 'Last Drive backup: {date}',
     'settings.driveNoBackupYet': 'No backup on Drive yet.',
     'settings.driveBusy': '⏳ One moment...',
+    'settings.systemNotifs': 'System notifications (banners)',
+    'settings.systemNotifsOn': '✓ Enabled',
+    'settings.systemNotifsBtn': 'Enable',
+    'settings.systemNotifsHint': 'If Android already denied the permission, I will open the system notification settings.',
   },
 };

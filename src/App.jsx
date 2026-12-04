@@ -108,6 +108,29 @@ function LanguageGate({ onChoose }) {
   );
 }
 
+// Przy pierwszym uruchomieniu: zgoda na powiadomienia systemowe (Android 13+).
+function NotificationOptIn({ t, onEnable, onLater }) {
+  return (
+    <div className="modal-overlay" style={{ display: 'flex', zIndex: 1000 }}>
+      <div className="modal-box" style={{ maxWidth: 340, textAlign: 'center' }}>
+        <div style={{ fontSize: '2.5rem', marginBottom: 8 }}>🔔</div>
+        <div className="modal-title">{t('app.notifPromptTitle')}</div>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 10, lineHeight: 1.5 }}>
+          {t('app.notifPromptText')}
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
+          <button type="button" id="notifPromptEnable" className="btn btn-gold btn-large" onClick={onEnable}>
+            {t('app.notifEnable')}
+          </button>
+          <button type="button" id="notifPromptLater" className="btn btn-outline btn-large" onClick={onLater}>
+            {t('app.notifLater')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Toast({ notice }) {
   const { t } = useT();
   const icon = notice?.type === 'error' ? '✕' : notice?.type === 'gold' ? '★' : '✓';
@@ -135,6 +158,8 @@ export default function App() {
   const [modal, setModal] = useState(null);
   const [historyFilters, setHistoryFilters] = useState(DEFAULT_HISTORY_FILTERS);
   const [showLangGate, setShowLangGate] = useState(isFirstRun);
+  // Zgoda na powiadomienia systemowe przy pierwszym uruchomieniu.
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
   // Onboarding tutorial: runs right after the first language choice,
   // or on demand from Settings. The done flag lives in storage.
   const [showTutorial, setShowTutorial] = useState(false);
@@ -146,6 +171,15 @@ export default function App() {
   const finishTutorial = () => {
     setShowTutorial(false);
     saveToStorage(KEYS.tutorialDone, true);
+    // Pierwsze uruchomienie: od razu po samouczku proponujemy włączenie
+    // powiadomień systemowych — bez tej zgody Android nie pokaże banerów
+    // (będzie tylko dźwięk apki), a odzyskanie zgody wymaga ustawień systemu.
+    if (!loadFromStorage(KEYS.notifPromptDone, false)) setShowNotifPrompt(true);
+  };
+  const dismissNotifPrompt = enable => {
+    saveToStorage(KEYS.notifPromptDone, true);
+    setShowNotifPrompt(false);
+    if (enable) audio.requestNotificationPermissionIfNeeded();
   };
 
   const timerRef = useRef(timer);
@@ -1191,6 +1225,13 @@ export default function App() {
 
       {renderModal()}
       {showLangGate && <LanguageGate onChoose={chosen => { setLang(chosen); setShowLangGate(false); setShowTutorial(true); }} />}
+      {showNotifPrompt && !showLangGate && !showTutorial && (
+        <NotificationOptIn
+          t={t}
+          onEnable={() => dismissNotifPrompt(true)}
+          onLater={() => dismissNotifPrompt(false)}
+        />
+      )}
       {showTutorial && !showLangGate && (
         <Tutorial
           steps={tutorialSteps(t)}

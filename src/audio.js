@@ -206,6 +206,36 @@ export function requestNotificationPermissionIfNeeded() {
   }
 }
 
+// Aktualny stan zgody na powiadomienia systemowe: granted / denied / prompt.
+export async function checkNotificationPermission() {
+  try {
+    if (isNativeApp()) {
+      const LocalNotifications = await loadLocalNotifications();
+      const state = await LocalNotifications.checkPermissions();
+      return state.display || 'prompt';
+    }
+    if ('Notification' in window) return Notification.permission;
+  } catch {
+    // ignore
+  }
+  return 'denied';
+}
+
+// Gdy Android raz na stałe odmówił zgody, systemowy dialog się już nie pokaże —
+// jedyna droga to ustawienia powiadomień aplikacji w systemie.
+export function openSystemNotificationSettings() {
+  try {
+    if (isNativeApp()) {
+      const bars = Capacitor.Plugins && Capacitor.Plugins.SystemBars;
+      if (bars && typeof bars.openNotificationSettings === 'function') {
+        bars.openNotificationSettings().catch(() => {});
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function sendSystemNotification(title, body) {
   try {
     if (isNativeApp()) {
