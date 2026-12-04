@@ -840,8 +840,11 @@ export default function App() {
       setDriveData({ email: info.email, name: info.name });
       notify(t('app.driveLoginOk', { email: info.email }), 'gold');
     } catch (error) {
-      // Szczegół (np. timeout_signin) mówi, na którym kroku logowanie padło.
-      const detail = String((error && (error.message || error.code)) || '').slice(0, 60);
+      // Szczegół mówi, co dokładnie odpowiedziała Google (status ApiException,
+      // np. [10] = niezgodność SHA-1/pakietu w Cloud Console).
+      if (error && error.message === 'The user canceled the sign-in flow.') return;
+      const detail = String((error && error.message) || '').slice(0, 60)
+        + ((error && error.code) ? ` [${error.code}]` : '');
       notify(t('app.driveLoginError') + (detail ? ` (${detail})` : ''), 'error');
     } finally {
       setDriveBusy(null);
