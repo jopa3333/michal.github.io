@@ -52,4 +52,51 @@ public class SystemBarsPlugin extends Plugin {
       call.reject("cannot open settings", e);
     }
   }
+
+  // Powiadomienie timera treningowego z tzw. full-screen intent: gdy ekran
+  // jest zablokony/zgaszony, Android wybudza ekran i otwiera apkę (jak budzik);
+  // gdy ekran jest włączony, pokazuje się zwykły baner heads-up.
+  @PluginMethod()
+  public void showTimerAlert(final PluginCall call) {
+    final String title = call.getString("title", "");
+    final String body = call.getString("body", "");
+    final android.content.Context context = getContext();
+    try {
+      android.app.NotificationManager nm =
+        (android.app.NotificationManager) context.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+      android.app.NotificationChannel channel = nm.getNotificationChannel("timer_hi");
+      if (channel == null) {
+        channel = new android.app.NotificationChannel(
+          "timer_hi", "Timer treningowy", android.app.NotificationManager.IMPORTANCE_HIGH);
+        channel.enableVibration(true);
+        nm.createNotificationChannel(channel);
+      }
+      if (Build.VERSION.SDK_INT >= 33
+        && context.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+          != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        call.reject("no notification permission");
+        return;
+      }
+      Intent launch = new Intent(context, MainActivity.class);
+      launch.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+      android.app.PendingIntent pi = android.app.PendingIntent.getActivity(
+        context, 0, launch,
+        android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+      android.app.Notification n = new android.app.Notification.Builder(context, "timer_hi")
+        .setSmallIcon(context.getApplicationInfo().icon)
+        .setContentTitle(title)
+        .setContentText(body)
+        .setStyle(new android.app.Notification.BigTextStyle().bigText(body))
+        .setCategory(android.app.Notification.CATEGORY_ALARM)
+        .setPriority(android.app.Notification.PRIORITY_MAX)
+        .setContentIntent(pi)
+        .setFullScreenIntent(pi, true)
+        .setAutoCancel(true)
+        .build();
+      nm.notify(1, n);
+      call.resolve();
+    } catch (Exception e) {
+      call.reject("showTimerAlert failed", e);
+    }
+  }
 }

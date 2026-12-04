@@ -172,7 +172,10 @@ export function testAudioAndSpeech(settings) {
 
 // W apce natywnej (Capacitor) WebView Androida nie ma webowego Notification API —
 // powiadomienia idą przez wtyczkę lokalnych powiadomień systemowych.
-const NATIVE_NOTIFICATION_CHANNEL = 'timer';
+// Uwaga: Android ważność kanału pamięta z chwili jego utworzenia — nowy kanał
+// gwarantuje najwyższą ważność (heads-up) także po aktualizacjach przez APK.
+const NATIVE_NOTIFICATION_CHANNEL = 'timer_hi';
+const LEGACY_NOTIFICATION_CHANNEL = 'timer';
 const isNativeApp = () => Capacitor.isNativePlatform();
 
 function loadLocalNotifications() {
@@ -193,6 +196,12 @@ export function requestNotificationPermissionIfNeeded() {
             });
           } catch {
             // Kanał już istnieje albo apka nie wymaga kanałów.
+          }
+          // Stary kanał mógł utknąć na niskiej ważności z wcześniejszych wersji.
+          try {
+            await LocalNotifications.deleteChannel({ id: LEGACY_NOTIFICATION_CHANNEL });
+          } catch {
+            // Brak API — kanał po prostu zostanie.
           }
           const state = await LocalNotifications.checkPermissions();
           if (state.display !== 'granted') await LocalNotifications.requestPermissions();
@@ -239,13 +248,23 @@ export function openSystemNotificationSettings() {
 export function sendSystemNotification(title, body) {
   try {
     if (isNativeApp()) {
-      loadLocalNotifications()
-        .then(LocalNotifications => LocalNotifications.schedule({
-          // Powiadomienie bez harmonogramu pokazuje się natychmiast;
-          // stałe id podmienia poprzednie (brak stosu powiadomień timera).
-          notifications: [{ id: 1, title, body, channelId: NATIVE_NOTIFICATION_CHANNEL }],
-        }))
-        .catch(() => {});
+      const scheduleViaPlugin = () => {
+        loadLocalNotifications()
+          .then(LocalNotifications => LocalNotifications.schedule({
+            // Powiadomienie bez harmonogramu pokazuje się natychmiast;
+            // stałe id podmienia poprzednie (brak stosu powiadomień timera).
+            notifications: [{ id: 1, title, body, channelId: NATIVE_NOTIFICATION_CHANNEL }],
+          }))
+          .catch(() => {});
+      };
+      // Preferuj natywny alert z full-screen intent: wybudza zablokowany
+      // ekran (jak budzik) i daje pełny baner gdy ekran jest włączony.
+      const bars = Capacitor.Plugins && Capacitor.Plugins.SystemBars;
+      if (bars && typeof bars.showTimerAlert === 'function') {
+        bars.showTimerAlert({ title, body }).catch(() => scheduleViaPlugin());
+      } else {
+        scheduleViaPlugin();
+      }
       return;
     }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
