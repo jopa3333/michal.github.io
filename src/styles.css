@@ -8,11 +8,11 @@
       --bg-card-hover: #074e74;
       --bg-input: #022538;
       --border-color: #146b97;
-      --border-accent: #ffd700;
+      --border-accent: #e6c069;
       --text-main: #ffffff;
       --text-muted: #9fc3d6;
-      --accent-gold: #ffd700;
-      --accent-gold-hover: #ffea75;
+      --accent-gold: #e6c069;
+      --accent-gold-hover: #f2d591;
       --success-green: #00e676;
       --success-bg: rgba(0, 230, 118, 0.15);
       --danger-red: #ff5252;
@@ -27,8 +27,8 @@
       --bg-card-rgb: 5, 63, 94;
       --bg-input-rgb: 2, 37, 56;
       --border-rgb: 20, 107, 151;
-      --accent-rgb: 255, 215, 0;
-      --accent-glow: transparent;
+      --accent-rgb: 230, 192, 105;
+      --accent-glow: rgba(230, 192, 105, 0.35);
       --accent-text: #022c43;
     }
 
