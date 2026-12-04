@@ -1,0 +1,36 @@
+diff --git a/node_modules/@codetrix-studio/capacitor-google-auth/android/src/main/java/com/codetrixstudio/capacitor/GoogleAuth/GoogleAuth.java b/node_modules/@codetrix-studio/capacitor-google-auth/android/src/main/java/com/codetrixstudio/capacitor/GoogleAuth/GoogleAuth.java
+index 147fac8..f737714 100644
+--- a/node_modules/@codetrix-studio/capacitor-google-auth/android/src/main/java/com/codetrixstudio/capacitor/GoogleAuth/GoogleAuth.java
++++ b/node_modules/@codetrix-studio/capacitor-google-auth/android/src/main/java/com/codetrixstudio/capacitor/GoogleAuth/GoogleAuth.java
+@@ -52,6 +52,7 @@ public class GoogleAuth extends Plugin {
+   public static final int KAssumeStaleTokenSec = 60;
+ 
+   private GoogleSignInClient googleSignInClient;
++  private String[] scopeArray;
+ 
+   public void loadSignInClient (String clientId, boolean forceCodeForRefreshToken, String[] scopeArray) {
+     GoogleSignInOptions.Builder googleSignInBuilder = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+@@ -196,6 +197,7 @@ public class GoogleAuth extends Plugin {
+     // scope to be in the form of an array
+     String[] scopeArray = replacedScopesStr.split(",");
+ 
++    this.scopeArray = scopeArray;
+     loadSignInClient(clientId, forceCodeForRefreshToken, scopeArray);
+     call.resolve();
+   }
+@@ -203,7 +205,14 @@ public class GoogleAuth extends Plugin {
+   // Logic to retrieve accessToken, see https://github.com/EddyVerbruggen/cordova-plugin-googleplus/blob/master/src/android/GooglePlus.java
+   private JSONObject getAuthToken(Account account, boolean retry) throws Exception {
+     AccountManager manager = AccountManager.get(getContext());
+-    AccountManagerFuture<Bundle> future = manager.getAuthToken(account, "oauth2:profile email", null, false, null, null);
++    StringBuilder authTokenType = new StringBuilder("oauth2:profile email");
++    if (this.scopeArray != null) {
++      for (String scope : this.scopeArray) {
++        if (scope == null || scope.trim().isEmpty()) continue;
++        authTokenType.append(" ").append(scope.trim());
++      }
++    }
++    AccountManagerFuture<Bundle> future = manager.getAuthToken(account, authTokenType.toString(), null, false, null, null);
+     Bundle bundle = future.getResult();
+     String authToken = bundle.getString(AccountManager.KEY_AUTHTOKEN);
+     try {

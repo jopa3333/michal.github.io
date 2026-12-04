@@ -10,7 +10,7 @@
   },
   "plugins": {
     "GoogleAuth": {
-      "clientId": "219879683829-slj5j09ibar9f3seegt77okbo4hm9mdn.apps.googleusercontent.com",
+      "clientId": "219879683829-d1t3a48du6b9cpnrurbn0tbapeb0pqqp.apps.googleusercontent.com",
       "scopes": [
         "email",
         "profile",
