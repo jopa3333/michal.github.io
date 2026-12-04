@@ -1,5 +1,5 @@
 /* ============================================================
-   SERVICE WORKER — Trening 2026 PWA (Wersja v33)
+   SERVICE WORKER — Trening 2026 PWA (Wersja v34)
    Nawigacja: cache-first z odświeżaniem w tle. Android często
    porzuca proces karty PWA w tle, a powrót wymusza pełne
    przeładowanie — serwowanie index.html z cache zamiast z sieci
@@ -14,7 +14,7 @@
    (pilnuje tego tests/unit/sw.test.js).
    ============================================================ */
 
-const CACHE_NAME = 'trening2026-v33';
+const CACHE_NAME = 'trening2026-v34';
 const ASSETS = [
   './',
   './index.html',
@@ -43,12 +43,14 @@ async function precacheIndexAndAssets(url) {
   const response = await fetch(url, { cache: 'no-cache' });
   if (!response || response.status !== 200) return;
   const text = await response.clone().text();
-  await cache.put(indexUrl(), response);
+  // Najpierw wszystkie nowe pliki /assets/, dopiero potem index.html —
+  // zapinany index zawsze wskazuje na pliki, które są już w cache.
   await Promise.all(
     assetUrlsFrom(text).map(rel =>
       cache.add(new URL(rel, url).href).catch(() => {})
     )
   );
+  await cache.put(indexUrl(), response);
 }
 
 // Instalacja: zcachuj wszystkie kluczowe pliki

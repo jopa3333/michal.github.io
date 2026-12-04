@@ -52,8 +52,8 @@ describe('motywy kolorystyczne', () => {
       const block = styles.match(new RegExp(`\\[data-theme='${theme.id}'\\][^}]*}`))[0];
       expect(block, `${theme.id}: premium bez --accent-glow`).toContain('--accent-glow');
     }
-    // :root ma neutralną wartość, żeby zwykłe motywy nie świeciły.
-    expect(styles).toMatch(/--accent-glow: transparent;/);
+    // Ocean (:root) dostał serię premium — złotą poświatę jak Onyks.
+    expect(styles).toMatch(/--accent-glow: rgba\(230, 192, 105, 0\.35\);/);
   });
 
   it('domyślny motyw nie nadpisuje :root w styles.css (ocean = brak bloku)', () => {

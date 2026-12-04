@@ -5,7 +5,7 @@
 // ============================================================
 
 export const THEMES = [
-  { id: 'ocean', key: 'settings.theme.ocean', swatch: { bg: '#022c43', card: '#053f5e', accent: '#ffd700' } },
+  { id: 'ocean', key: 'settings.theme.ocean', swatch: { bg: '#022c43', card: '#053f5e', accent: '#e6c069' } },
   { id: 'crimson', key: 'settings.theme.crimson', swatch: { bg: '#20070c', card: '#3a0e14', accent: '#ff5252' } },
   { id: 'forest', key: 'settings.theme.forest', swatch: { bg: '#04231a', card: '#0a3d2c', accent: '#00e676' } },
   { id: 'violet', key: 'settings.theme.violet', swatch: { bg: '#190830', card: '#2a1445', accent: '#c77dff' } },

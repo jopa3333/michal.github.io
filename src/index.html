@@ -16,6 +16,26 @@
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
     <title>Trecord</title>
+    <script>
+      // Motyw użytkownika ustawiamy przed pierwszym renderem — inaczej iOS PWA
+      // przy starcie pokazuje ekran/pasek w kolorze domyślnego motywu (granat),
+      // a czasem zostaje on do restartu apki.
+      (function () {
+        try {
+          var COLORS = { ocean:'#022c43', crimson:'#20070c', forest:'#04231a', violet:'#190830', sunset:'#2a1204', steel:'#14161a', rose:'#1d0a12', indigo:'#0c1030', onyx:'#0a0a0c', platinum:'#101114', emerald:'#05211a', burgundy:'#220a10', admiral:'#0a152e' };
+          var DEFAULT = 'ocean';
+          var t = DEFAULT;
+          try {
+            var raw = localStorage.getItem('trening2026_settings_v1');
+            if (raw) { var s = JSON.parse(raw); if (s && s.theme && COLORS[s.theme]) t = s.theme; }
+          } catch (e) {}
+          if (t !== DEFAULT) document.documentElement.setAttribute('data-theme', t);
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', COLORS[t]);
+          document.documentElement.style.backgroundColor = COLORS[t];
+        } catch (e) {}
+      })();
+    </script>
     <style>
       html { background: #022c43; }
       #root > .app-boot {
@@ -23,7 +43,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #ffd700;
+        color: #e6c069;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
         font-size: 1.1rem;
         letter-spacing: 0.05em;
