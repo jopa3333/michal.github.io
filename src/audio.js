@@ -178,48 +178,54 @@ const NATIVE_NOTIFICATION_CHANNEL = 'timer_hi';
 const LEGACY_NOTIFICATION_CHANNEL = 'timer';
 const isNativeApp = () => Capacitor.isNativePlatform();
 
+// Wtyczka Capacitor to Proxy z funkcją na KAŻDĄ własność, także „then” — jest
+// więc „thenable”. Zwrócenie jej wprost z obietnicy sprawiało, że JS adoptował
+// ją jak obietnicę, wołał w tle LocalNotifications.then() i cała sekwencja
+// (kanał + zgoda) zawisała po cichu. Dlatego wraca opakowana w { plugin }.
 function loadLocalNotifications() {
-  return import('@capacitor/local-notifications').then(({ LocalNotifications }) => LocalNotifications);
+  return import('@capacitor/local-notifications').then(({ LocalNotifications }) => ({ plugin: LocalNotifications }));
 }
 
-export function requestNotificationPermissionIfNeeded() {
+// Prosi o zgodę, jeśli brak; zwraca stan zgody po ewentualnym dialogu
+// (na Androidzie dopiero po odpowiedzi użytkownika) albo null przy błędzie.
+export async function requestNotificationPermissionIfNeeded() {
   try {
     if (isNativeApp()) {
-      loadLocalNotifications()
-        .then(async LocalNotifications => {
-          try {
-            await LocalNotifications.createChannel({
-              id: NATIVE_NOTIFICATION_CHANNEL,
-              name: 'Timer treningowy',
-              importance: 5,
-              vibration: true,
-            });
-          } catch {
-            // Kanał już istnieje albo apka nie wymaga kanałów.
-          }
-          // Stary kanał mógł utknąć na niskiej ważności z wcześniejszych wersji.
-          try {
-            await LocalNotifications.deleteChannel({ id: LEGACY_NOTIFICATION_CHANNEL });
-          } catch {
-            // Brak API — kanał po prostu zostanie.
-          }
-          const state = await LocalNotifications.checkPermissions();
-          if (state.display !== 'granted') await LocalNotifications.requestPermissions();
-        })
-        .catch(() => {});
-      return;
+      const { plugin: LocalNotifications } = await loadLocalNotifications();
+      try {
+        await LocalNotifications.createChannel({
+          id: NATIVE_NOTIFICATION_CHANNEL,
+          name: 'Timer treningowy',
+          importance: 5,
+          vibration: true,
+        });
+      } catch {
+        // Kanał już istnieje albo apka nie wymaga kanałów.
+      }
+      // Stary kanał mógł utknąć na niskiej ważności z wcześniejszych wersji.
+      try {
+        await LocalNotifications.deleteChannel({ id: LEGACY_NOTIFICATION_CHANNEL });
+      } catch {
+        // Brak API — kanał po prostu zostanie.
+      }
+      const state = await LocalNotifications.checkPermissions();
+      if (state.display === 'granted') return 'granted';
+      const after = await LocalNotifications.requestPermissions();
+      return after.display || 'prompt';
     }
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    if ('Notification' in window && Notification.permission === 'default') return await Notification.requestPermission();
+    if ('Notification' in window) return Notification.permission;
   } catch {
     // ignore
   }
+  return null;
 }
 
 // Aktualny stan zgody na powiadomienia systemowe: granted / denied / prompt.
 export async function checkNotificationPermission() {
   try {
     if (isNativeApp()) {
-      const LocalNotifications = await loadLocalNotifications();
+      const { plugin: LocalNotifications } = await loadLocalNotifications();
       const state = await LocalNotifications.checkPermissions();
       return state.display || 'prompt';
     }
@@ -250,7 +256,7 @@ export function sendSystemNotification(title, body) {
     if (isNativeApp()) {
       const scheduleViaPlugin = () => {
         loadLocalNotifications()
-          .then(LocalNotifications => LocalNotifications.schedule({
+          .then(({ plugin: LocalNotifications }) => LocalNotifications.schedule({
             // Powiadomienie bez harmonogramu pokazuje się natychmiast;
             // stałe id podmienia poprzednie (brak stosu powiadomień timera).
             notifications: [{ id: 1, title, body, channelId: NATIVE_NOTIFICATION_CHANNEL }],

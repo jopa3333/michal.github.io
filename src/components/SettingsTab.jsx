@@ -9,15 +9,17 @@ function SystemNotifRow({ t }) {
   const [state, setState] = useState(null);
   const refresh = () => { audio.checkNotificationPermission().then(setState).catch(() => {}); };
   useEffect(refresh, []);
-  const enable = () => {
-    audio.requestNotificationPermissionIfNeeded();
-    // Dialog systemowy pojawia się nad apka; sprawdzamy stan po jego zamknięciu.
-    setTimeout(() => {
-      audio.checkNotificationPermission().then(current => {
-        setState(current);
-        if (current !== 'granted') audio.openSystemNotificationSettings();
-      }).catch(() => {});
-    }, 1200);
+  const enable = async () => {
+    try {
+      // Na Androidzie zwraca stan dopiero po odpowiedzi w systemowym dialogu.
+      const result = await audio.requestNotificationPermissionIfNeeded();
+      const current = result || await audio.checkNotificationPermission();
+      setState(current);
+      // 'denied' = Android przestał pytać; wtedy jedyna droga to ustawienia systemu.
+      if (current === 'denied') audio.openSystemNotificationSettings();
+    } catch {
+      // ignore
+    }
   };
   return (
     <div className="settings-row" style={{ display: 'block' }}>
