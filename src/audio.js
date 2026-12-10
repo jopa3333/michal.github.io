@@ -303,3 +303,36 @@ export function sendSystemNotification(title, body) {
     // ignore
   }
 }
+
+// W natywnej apce licznik odpoczynku tyka w WebView, a Android po kilku minutach
+// w tle (Doze, oszczędzacz baterii, wygaszony ekran) WebView zamraża — JS wtedy
+// nie działa i baner „koniec odpoczynku" przestawał się pokazywać. Dlatego przy
+// starcie odpoczynku planujemy powiadomienie NATYWNIE: systemowy alarm (z allow-
+// WhileIdle) pokaże baner o czasie, nawet gdy proces apki zostanie uśpiony lub
+// ubity. Stały id podmienia poprzednie planowanie (jeden aktywny licznik).
+const NATIVE_TIMER_SCHEDULED_ID = 2;
+
+export function scheduleNativeTimerNotification(title, body, atMs) {
+  if (!isNativeApp()) return;
+  loadLocalNotifications()
+    .then(({ plugin: LocalNotifications }) => LocalNotifications
+      .cancel({ notifications: [{ id: NATIVE_TIMER_SCHEDULED_ID }] })
+      .catch(() => {})
+      .then(() => LocalNotifications.schedule({
+        notifications: [{
+          id: NATIVE_TIMER_SCHEDULED_ID,
+          title,
+          body,
+          channelId: NATIVE_NOTIFICATION_CHANNEL,
+          schedule: { at: new Date(atMs), allowWhileIdle: true },
+        }],
+      })))
+    .catch(() => {});
+}
+
+export function cancelNativeTimerNotification() {
+  if (!isNativeApp()) return;
+  loadLocalNotifications()
+    .then(({ plugin: LocalNotifications }) => LocalNotifications.cancel({ notifications: [{ id: NATIVE_TIMER_SCHEDULED_ID }] }))
+    .catch(() => {});
+}

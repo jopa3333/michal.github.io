@@ -249,11 +249,19 @@ export default function App() {
     }
     if (finishedTimerTargetRef.current === current.targetEndTime) return;
     finishedTimerTargetRef.current = current.targetEndTime;
+    audio.cancelNativeTimerNotification();
     setTimer(prev => ({ ...prev, remaining: 0, isRunning: false, targetEndTime: null }));
     const tt = tFor(langRef.current);
-    audio.soundTimerFinished(settingsRef.current);
-    setTimeout(() => audio.speakVoiceNotification(settingsRef.current, tt('audio.restOver')), 450);
-    audio.sendSystemNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'));
+    // Po wybudzeniu zamrożonej apki (ekran w kieszeni) JS dogania licznik z dużym
+    // opóźnieniem — wtedy baner systemowy już pokazał się o czasie (planowany
+    // natywnie), więc dźwięk/głos/kolejny baner by się zdublowały. Krótkie
+    // opóźnienie (apka aktywna) to normalne zakończenie: pełny alarm.
+    const lateMs = Date.now() - current.targetEndTime;
+    if (lateMs <= 15000) {
+      audio.soundTimerFinished(settingsRef.current);
+      setTimeout(() => audio.speakVoiceNotification(settingsRef.current, tt('audio.restOver')), 450);
+      audio.sendSystemNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'));
+    }
     notify(tt('audio.restOverToast'), 'gold');
   }
   const tickRef = useRef(tickTimer);
@@ -283,26 +291,31 @@ export default function App() {
 
   function resetTimer(rest) {
     finishedTimerTargetRef.current = null;
+    audio.cancelNativeTimerNotification();
     setTimer({ isRunning: false, remaining: rest, total: rest, targetEndTime: null });
   }
 
   function startTimer(rest) {
     finishedTimerTargetRef.current = null;
-    setTimer(prev => {
-      let remaining = prev.remaining;
-      let total = prev.total;
-      if (remaining <= 0) {
-        remaining = rest;
-        total = rest;
-      }
-      return { isRunning: true, remaining, total, targetEndTime: Date.now() + remaining * 1000 };
-    });
+    const prev = timerRef.current;
+    let remaining = prev.remaining;
+    let total = prev.total;
+    if (remaining <= 0) {
+      remaining = rest;
+      total = rest;
+    }
+    const targetEndTime = Date.now() + remaining * 1000;
+    setTimer({ isRunning: true, remaining, total, targetEndTime });
     audio.unlockAudioAndSpeech();
     audio.requestNotificationPermissionIfNeeded();
+    // Planuj baner natywnie — WebView w tle zamarza, alarm systemowy nie.
+    const tt = tFor(langRef.current);
+    audio.scheduleNativeTimerNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'), targetEndTime);
   }
 
   function pauseTimer() {
     finishedTimerTargetRef.current = null;
+    audio.cancelNativeTimerNotification();
     setTimer(prev =>
       prev.targetEndTime
         ? { ...prev, isRunning: false, remaining: Math.max(0, Math.ceil((prev.targetEndTime - Date.now()) / 1000)), targetEndTime: null }
@@ -311,10 +324,14 @@ export default function App() {
   }
 
   function adjustTimer(seconds) {
-    setTimer(prev => {
-      const remaining = Math.max(0, prev.remaining + seconds);
-      return { ...prev, remaining, targetEndTime: prev.isRunning ? Date.now() + remaining * 1000 : prev.targetEndTime };
-    });
+    const prev = timerRef.current;
+    const remaining = Math.max(0, prev.remaining + seconds);
+    const targetEndTime = prev.isRunning ? Date.now() + remaining * 1000 : prev.targetEndTime;
+    setTimer({ ...prev, remaining, targetEndTime });
+    if (prev.isRunning) {
+      const tt = tFor(langRef.current);
+      audio.scheduleNativeTimerNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'), targetEndTime);
+    }
   }
 
   // ---- Navigation and sessions ----
@@ -525,6 +542,7 @@ export default function App() {
     setHistory(nextHistory);
     setSettings(finalSettings);
     setSession(null);
+    audio.cancelNativeTimerNotification();
     setTimer(prev => ({ ...prev, isRunning: false, targetEndTime: null }));
     audio.playTone(settingsRef.current, 523.25, 0.3, 'sine', 0.2);
     setModal({ kind: 'summary', data: { name: session.workoutName, week: session.week, sets: totalSets, volume, weekProg, record } });
