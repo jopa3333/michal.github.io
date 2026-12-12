@@ -1,5 +1,6 @@
 import restVoice from './assets/komunikat-przerwa.mp3?inline';
 import { getLang, tFor } from './i18n/core.js';
+import { Capacitor } from '@capacitor/core';
 
 // Sound, speech, vibration and system notifications, ported from the legacy script.
 // Every function that makes noise takes the settings object so the sound/vibration toggles apply.
@@ -169,9 +170,82 @@ export function testAudioAndSpeech(settings) {
   setTimeout(() => speakVoiceNotification(settings, tFor(getLang())('audio.restOver')), 420);
 }
 
-export function requestNotificationPermissionIfNeeded() {
+// W apce natywnej (Capacitor) WebView Androida nie ma webowego Notification API —
+// powiadomienia idą przez wtyczkę lokalnych powiadomień systemowych.
+// Uwaga: Android ważność kanału pamięta z chwili jego utworzenia — nowy kanał
+// gwarantuje najwyższą ważność (heads-up) także po aktualizacjach przez APK.
+const NATIVE_NOTIFICATION_CHANNEL = 'timer_hi';
+const LEGACY_NOTIFICATION_CHANNEL = 'timer';
+const isNativeApp = () => Capacitor.isNativePlatform();
+
+// Wtyczka Capacitor to Proxy z funkcją na KAŻDĄ własność, także „then” — jest
+// więc „thenable”. Zwrócenie jej wprost z obietnicy sprawiało, że JS adoptował
+// ją jak obietnicę, wołał w tle LocalNotifications.then() i cała sekwencja
+// (kanał + zgoda) zawisała po cichu. Dlatego wraca opakowana w { plugin }.
+function loadLocalNotifications() {
+  return import('@capacitor/local-notifications').then(({ LocalNotifications }) => ({ plugin: LocalNotifications }));
+}
+
+// Prosi o zgodę, jeśli brak; zwraca stan zgody po ewentualnym dialogu
+// (na Androidzie dopiero po odpowiedzi użytkownika) albo null przy błędzie.
+export async function requestNotificationPermissionIfNeeded() {
   try {
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    if (isNativeApp()) {
+      const { plugin: LocalNotifications } = await loadLocalNotifications();
+      try {
+        await LocalNotifications.createChannel({
+          id: NATIVE_NOTIFICATION_CHANNEL,
+          name: 'Timer treningowy',
+          importance: 5,
+          vibration: true,
+        });
+      } catch {
+        // Kanał już istnieje albo apka nie wymaga kanałów.
+      }
+      // Stary kanał mógł utknąć na niskiej ważności z wcześniejszych wersji.
+      try {
+        await LocalNotifications.deleteChannel({ id: LEGACY_NOTIFICATION_CHANNEL });
+      } catch {
+        // Brak API — kanał po prostu zostanie.
+      }
+      const state = await LocalNotifications.checkPermissions();
+      if (state.display === 'granted') return 'granted';
+      const after = await LocalNotifications.requestPermissions();
+      return after.display || 'prompt';
+    }
+    if ('Notification' in window && Notification.permission === 'default') return await Notification.requestPermission();
+    if ('Notification' in window) return Notification.permission;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+// Aktualny stan zgody na powiadomienia systemowe: granted / denied / prompt.
+export async function checkNotificationPermission() {
+  try {
+    if (isNativeApp()) {
+      const { plugin: LocalNotifications } = await loadLocalNotifications();
+      const state = await LocalNotifications.checkPermissions();
+      return state.display || 'prompt';
+    }
+    if ('Notification' in window) return Notification.permission;
+  } catch {
+    // ignore
+  }
+  return 'denied';
+}
+
+// Gdy Android raz na stałe odmówił zgody, systemowy dialog się już nie pokaże —
+// jedyna droga to ustawienia powiadomień aplikacji w systemie.
+export function openSystemNotificationSettings() {
+  try {
+    if (isNativeApp()) {
+      const bars = Capacitor.Plugins && Capacitor.Plugins.SystemBars;
+      if (bars && typeof bars.openNotificationSettings === 'function') {
+        bars.openNotificationSettings().catch(() => {});
+      }
+    }
   } catch {
     // ignore
   }
@@ -179,6 +253,26 @@ export function requestNotificationPermissionIfNeeded() {
 
 export function sendSystemNotification(title, body) {
   try {
+    if (isNativeApp()) {
+      const scheduleViaPlugin = () => {
+        loadLocalNotifications()
+          .then(({ plugin: LocalNotifications }) => LocalNotifications.schedule({
+            // Powiadomienie bez harmonogramu pokazuje się natychmiast;
+            // stałe id podmienia poprzednie (brak stosu powiadomień timera).
+            notifications: [{ id: 1, title, body, channelId: NATIVE_NOTIFICATION_CHANNEL }],
+          }))
+          .catch(() => {});
+      };
+      // Preferuj natywny alert z full-screen intent: wybudza zablokowany
+      // ekran (jak budzik) i daje pełny baner gdy ekran jest włączony.
+      const bars = Capacitor.Plugins && Capacitor.Plugins.SystemBars;
+      if (bars && typeof bars.showTimerAlert === 'function') {
+        bars.showTimerAlert({ title, body }).catch(() => scheduleViaPlugin());
+      } else {
+        scheduleViaPlugin();
+      }
+      return;
+    }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     // System banners deliberately ignore the in-app audio mute setting. On phones,
     // showNotification() is the persistent notification API; it also works before
@@ -208,4 +302,37 @@ export function sendSystemNotification(title, body) {
   } catch {
     // ignore
   }
+}
+
+// W natywnej apce licznik odpoczynku tyka w WebView, a Android po kilku minutach
+// w tle (Doze, oszczędzacz baterii, wygaszony ekran) WebView zamraża — JS wtedy
+// nie działa i baner „koniec odpoczynku" przestawał się pokazywać. Dlatego przy
+// starcie odpoczynku planujemy powiadomienie NATYWNIE: systemowy alarm (z allow-
+// WhileIdle) pokaże baner o czasie, nawet gdy proces apki zostanie uśpiony lub
+// ubity. Stały id podmienia poprzednie planowanie (jeden aktywny licznik).
+const NATIVE_TIMER_SCHEDULED_ID = 2;
+
+export function scheduleNativeTimerNotification(title, body, atMs) {
+  if (!isNativeApp()) return;
+  loadLocalNotifications()
+    .then(({ plugin: LocalNotifications }) => LocalNotifications
+      .cancel({ notifications: [{ id: NATIVE_TIMER_SCHEDULED_ID }] })
+      .catch(() => {})
+      .then(() => LocalNotifications.schedule({
+        notifications: [{
+          id: NATIVE_TIMER_SCHEDULED_ID,
+          title,
+          body,
+          channelId: NATIVE_NOTIFICATION_CHANNEL,
+          schedule: { at: new Date(atMs), allowWhileIdle: true },
+        }],
+      })))
+    .catch(() => {});
+}
+
+export function cancelNativeTimerNotification() {
+  if (!isNativeApp()) return;
+  loadLocalNotifications()
+    .then(({ plugin: LocalNotifications }) => LocalNotifications.cancel({ notifications: [{ id: NATIVE_TIMER_SCHEDULED_ID }] }))
+    .catch(() => {});
 }

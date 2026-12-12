@@ -108,6 +108,29 @@ function LanguageGate({ onChoose }) {
   );
 }
 
+// Przy pierwszym uruchomieniu: zgoda na powiadomienia systemowe (Android 13+).
+function NotificationOptIn({ t, onEnable, onLater }) {
+  return (
+    <div className="modal-overlay" style={{ display: 'flex', zIndex: 1000 }}>
+      <div className="modal-box" style={{ maxWidth: 340, textAlign: 'center' }}>
+        <div style={{ fontSize: '2.5rem', marginBottom: 8 }}>🔔</div>
+        <div className="modal-title">{t('app.notifPromptTitle')}</div>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 10, lineHeight: 1.5 }}>
+          {t('app.notifPromptText')}
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
+          <button type="button" id="notifPromptEnable" className="btn btn-gold btn-large" onClick={onEnable}>
+            {t('app.notifEnable')}
+          </button>
+          <button type="button" id="notifPromptLater" className="btn btn-outline btn-large" onClick={onLater}>
+            {t('app.notifLater')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Toast({ notice }) {
   const { t } = useT();
   const icon = notice?.type === 'error' ? '✕' : notice?.type === 'gold' ? '★' : '✓';
@@ -135,6 +158,8 @@ export default function App() {
   const [modal, setModal] = useState(null);
   const [historyFilters, setHistoryFilters] = useState(DEFAULT_HISTORY_FILTERS);
   const [showLangGate, setShowLangGate] = useState(isFirstRun);
+  // Zgoda na powiadomienia systemowe przy pierwszym uruchomieniu.
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
   // Onboarding tutorial: runs right after the first language choice,
   // or on demand from Settings. The done flag lives in storage.
   const [showTutorial, setShowTutorial] = useState(false);
@@ -146,6 +171,15 @@ export default function App() {
   const finishTutorial = () => {
     setShowTutorial(false);
     saveToStorage(KEYS.tutorialDone, true);
+    // Pierwsze uruchomienie: od razu po samouczku proponujemy włączenie
+    // powiadomień systemowych — bez tej zgody Android nie pokaże banerów
+    // (będzie tylko dźwięk apki), a odzyskanie zgody wymaga ustawień systemu.
+    if (!loadFromStorage(KEYS.notifPromptDone, false)) setShowNotifPrompt(true);
+  };
+  const dismissNotifPrompt = enable => {
+    saveToStorage(KEYS.notifPromptDone, true);
+    setShowNotifPrompt(false);
+    if (enable) audio.requestNotificationPermissionIfNeeded();
   };
 
   const timerRef = useRef(timer);
@@ -215,11 +249,19 @@ export default function App() {
     }
     if (finishedTimerTargetRef.current === current.targetEndTime) return;
     finishedTimerTargetRef.current = current.targetEndTime;
+    audio.cancelNativeTimerNotification();
     setTimer(prev => ({ ...prev, remaining: 0, isRunning: false, targetEndTime: null }));
     const tt = tFor(langRef.current);
-    audio.soundTimerFinished(settingsRef.current);
-    setTimeout(() => audio.speakVoiceNotification(settingsRef.current, tt('audio.restOver')), 450);
-    audio.sendSystemNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'));
+    // Po wybudzeniu zamrożonej apki (ekran w kieszeni) JS dogania licznik z dużym
+    // opóźnieniem — wtedy baner systemowy już pokazał się o czasie (planowany
+    // natywnie), więc dźwięk/głos/kolejny baner by się zdublowały. Krótkie
+    // opóźnienie (apka aktywna) to normalne zakończenie: pełny alarm.
+    const lateMs = Date.now() - current.targetEndTime;
+    if (lateMs <= 15000) {
+      audio.soundTimerFinished(settingsRef.current);
+      setTimeout(() => audio.speakVoiceNotification(settingsRef.current, tt('audio.restOver')), 450);
+      audio.sendSystemNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'));
+    }
     notify(tt('audio.restOverToast'), 'gold');
   }
   const tickRef = useRef(tickTimer);
@@ -249,26 +291,31 @@ export default function App() {
 
   function resetTimer(rest) {
     finishedTimerTargetRef.current = null;
+    audio.cancelNativeTimerNotification();
     setTimer({ isRunning: false, remaining: rest, total: rest, targetEndTime: null });
   }
 
   function startTimer(rest) {
     finishedTimerTargetRef.current = null;
-    setTimer(prev => {
-      let remaining = prev.remaining;
-      let total = prev.total;
-      if (remaining <= 0) {
-        remaining = rest;
-        total = rest;
-      }
-      return { isRunning: true, remaining, total, targetEndTime: Date.now() + remaining * 1000 };
-    });
+    const prev = timerRef.current;
+    let remaining = prev.remaining;
+    let total = prev.total;
+    if (remaining <= 0) {
+      remaining = rest;
+      total = rest;
+    }
+    const targetEndTime = Date.now() + remaining * 1000;
+    setTimer({ isRunning: true, remaining, total, targetEndTime });
     audio.unlockAudioAndSpeech();
     audio.requestNotificationPermissionIfNeeded();
+    // Planuj baner natywnie — WebView w tle zamarza, alarm systemowy nie.
+    const tt = tFor(langRef.current);
+    audio.scheduleNativeTimerNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'), targetEndTime);
   }
 
   function pauseTimer() {
     finishedTimerTargetRef.current = null;
+    audio.cancelNativeTimerNotification();
     setTimer(prev =>
       prev.targetEndTime
         ? { ...prev, isRunning: false, remaining: Math.max(0, Math.ceil((prev.targetEndTime - Date.now()) / 1000)), targetEndTime: null }
@@ -277,10 +324,14 @@ export default function App() {
   }
 
   function adjustTimer(seconds) {
-    setTimer(prev => {
-      const remaining = Math.max(0, prev.remaining + seconds);
-      return { ...prev, remaining, targetEndTime: prev.isRunning ? Date.now() + remaining * 1000 : prev.targetEndTime };
-    });
+    const prev = timerRef.current;
+    const remaining = Math.max(0, prev.remaining + seconds);
+    const targetEndTime = prev.isRunning ? Date.now() + remaining * 1000 : prev.targetEndTime;
+    setTimer({ ...prev, remaining, targetEndTime });
+    if (prev.isRunning) {
+      const tt = tFor(langRef.current);
+      audio.scheduleNativeTimerNotification(tt('audio.restOverTitle'), tt('audio.restOverBody'), targetEndTime);
+    }
   }
 
   // ---- Navigation and sessions ----
@@ -491,6 +542,7 @@ export default function App() {
     setHistory(nextHistory);
     setSettings(finalSettings);
     setSession(null);
+    audio.cancelNativeTimerNotification();
     setTimer(prev => ({ ...prev, isRunning: false, targetEndTime: null }));
     audio.playTone(settingsRef.current, 523.25, 0.3, 'sine', 0.2);
     setModal({ kind: 'summary', data: { name: session.workoutName, week: session.week, sets: totalSets, volume, weekProg, record } });
@@ -840,7 +892,12 @@ export default function App() {
       setDriveData({ email: info.email, name: info.name });
       notify(t('app.driveLoginOk', { email: info.email }), 'gold');
     } catch (error) {
-      notify(t('app.driveLoginError'), 'error');
+      // Szczegół mówi, co dokładnie odpowiedziała Google (status ApiException,
+      // np. [10] = niezgodność SHA-1/pakietu w Cloud Console).
+      if (error && error.message === 'The user canceled the sign-in flow.') return;
+      const detail = String((error && error.message) || '').slice(0, 60)
+        + ((error && error.code) ? ` [${error.code}]` : '');
+      notify(t('app.driveLoginError') + (detail ? ` (${detail})` : ''), 'error');
     } finally {
       setDriveBusy(null);
     }
@@ -1186,6 +1243,13 @@ export default function App() {
 
       {renderModal()}
       {showLangGate && <LanguageGate onChoose={chosen => { setLang(chosen); setShowLangGate(false); setShowTutorial(true); }} />}
+      {showNotifPrompt && !showLangGate && !showTutorial && (
+        <NotificationOptIn
+          t={t}
+          onEnable={() => dismissNotifPrompt(true)}
+          onLater={() => dismissNotifPrompt(false)}
+        />
+      )}
       {showTutorial && !showLangGate && (
         <Tutorial
           steps={tutorialSteps(t)}
