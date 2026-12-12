@@ -1,5 +1,5 @@
 /* ============================================================
-   SERVICE WORKER — Trening 2026 PWA (Wersja v34)
+   SERVICE WORKER — Trening 2026 PWA (Wersja v35)
    Nawigacja: cache-first z odświeżaniem w tle. Android często
    porzuca proces karty PWA w tle, a powrót wymusza pełne
    przeładowanie — serwowanie index.html z cache zamiast z sieci
@@ -14,7 +14,7 @@
    (pilnuje tego tests/unit/sw.test.js).
    ============================================================ */
 
-const CACHE_NAME = 'trening2026-v34';
+const CACHE_NAME = 'trening2026-v35';
 const ASSETS = [
   './',
   './index.html',
@@ -85,7 +85,16 @@ self.addEventListener('fetch', event => {
 
   // Nawigacja (wejście na stronę): od razu z cache, sieć tylko
   // odświeża cache w tle (po wpinaniu nowych zasobów do cache).
+  // Wyjątek: polityka prywatności to zwykła strona, nie część apki —
+  // zawsze z sieci, żeby PWA nie podstawiła okna apki zamiast polityki
+  // (Google i użytkownicy muszą zobaczyć właściwą treść).
   if (event.request.mode === 'navigate') {
+    if (new URL(event.request.url).pathname === '/privacy-policy.html') {
+      event.respondWith(
+        fetch(event.request).catch(() => caches.match(event.request))
+      );
+      return;
+    }
     const url = indexUrl();
     event.waitUntil(precacheIndexAndAssets(url).catch(() => {}));
     event.respondWith(
