@@ -13,6 +13,7 @@
     "test:all": "vitest run && playwright test"
   },
   "dependencies": {
+    "@capacitor/core": "^6.2.4",
     "@vitejs/plugin-react": "latest",
     "react": "latest",
     "react-dom": "latest",
